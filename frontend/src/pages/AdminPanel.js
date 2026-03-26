@@ -1,8 +1,9 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import axios from 'axios';
 import { useNavigate } from 'react-router-dom';
 
 const API = 'http://localhost:5000/api';
+const TOTAL_PHOTOS = 30;
 
 const styles = {
   container: { minHeight: '100vh', background: '#f0f2f5' },
@@ -88,14 +89,6 @@ const styles = {
     fontSize: '13px',
     color: '#444',
   },
-  badge: (color) => ({
-    background: color,
-    color: '#fff',
-    padding: '3px 10px',
-    borderRadius: '20px',
-    fontSize: '11px',
-    fontWeight: '600',
-  }),
   deleteBtn: {
     background: '#f44336',
     color: '#fff',
@@ -150,6 +143,15 @@ const styles = {
     marginTop: '8px',
     width: '100%',
   },
+  // Registration styles
+  regGrid: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '24px' },
+  formGroupReg: { marginBottom: '14px' },
+  video: { width: '100%', borderRadius: '10px', border: '3px solid #c62828', marginBottom: '12px', background: '#000' },
+  progressBar: { background: '#e0e0e0', borderRadius: '10px', height: '12px', width: '100%', marginBottom: '12px' },
+  progressFill: (pct) => ({ background: pct === 100 ? '#4caf50' : '#c62828', width: `${pct}%`, height: '100%', borderRadius: '10px', transition: 'width 0.3s' }),
+  btnRow: { display: 'flex', gap: '10px', flexWrap: 'wrap', marginBottom: '12px' },
+  camBtn: (color, disabled) => ({ padding: '10px 20px', borderRadius: '8px', border: 'none', background: disabled ? '#ccc' : color, color: '#fff', fontWeight: '700', cursor: disabled ? 'not-allowed' : 'pointer', fontSize: '13px', flex: 1 }),
+  statusBox: (type) => ({ padding: '10px 14px', borderRadius: '8px', fontSize: '13px', marginBottom: '12px', background: type === 'success' ? '#e8f5e9' : type === 'error' ? '#ffebee' : '#e3f2fd', color: type === 'success' ? '#2e7d32' : type === 'error' ? '#c62828' : '#1565c0' }),
   success: {
     background: '#e8f5e9',
     color: '#2e7d32',
@@ -180,8 +182,19 @@ export default function AdminPanel() {
   const [msg,       setMsg]       = useState({ type: '', text: '' });
 
   const [tForm, setTForm] = useState({ full_name: '', email: '', mobile_no: '', subject: '', password: '' });
-  const [hForm, setHForm] = useState({ full_name: '', email: '', department: '', password: '' });
   const [cForm, setCForm] = useState({ subject: '', semester: '', teacher_id: '' });
+
+  // Registration state
+  const regVideoRef  = useRef(null);
+  const regStreamRef = useRef(null);
+  const intervalRef  = useRef(null);
+  const [regForm,     setRegForm]     = useState({ full_name: '', enrollment_no: '', semester: '', birth_date: '', gender: '', mobile_no: '' });
+  const [regCamActive,setRegCamActive]= useState(false);
+  const [capturing,   setCapturing]   = useState(false);
+  const [photoCount,  setPhotoCount]  = useState(0);
+  const [regStatus,   setRegStatus]   = useState({ type: 'info', text: 'Fill in student details and start the webcam.' });
+  const [registered,  setRegistered]  = useState(false);
+  const [training,    setTraining]    = useState(false);
 
   useEffect(() => {
     fetchAll();
@@ -239,19 +252,6 @@ export default function AdminPanel() {
     } catch (err) { showMsg('error', 'Failed to add teacher.'); }
   };
 
-  const handleAddHOD = async () => {
-    if (!hForm.full_name || !hForm.email || !hForm.password) {
-      showMsg('error', 'Please fill all required fields.'); return;
-    }
-    try {
-      const res = await axios.post(`${API}/hods`, hForm, { withCredentials: true });
-      if (res.data.success) {
-        showMsg('success', 'HOD added successfully!');
-        setHForm({ full_name: '', email: '', department: '', password: '' });
-      }
-    } catch (err) { showMsg('error', 'Failed to add HOD.'); }
-  };
-
   const handleAddClass = async () => {
     if (!cForm.subject || !cForm.semester) {
       showMsg('error', 'Please fill subject and semester.'); return;
@@ -265,12 +265,89 @@ export default function AdminPanel() {
     } catch (err) { showMsg('error', 'Failed to add class.'); }
   };
 
+  // ── Registration functions ─────────────────────────────
+  const startRegCamera = async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+      regVideoRef.current.srcObject = stream;
+      regStreamRef.current = stream;
+      setRegCamActive(true);
+      setRegStatus({ type: 'info', text: 'Camera started! Click Auto or Manual Capture.' });
+    } catch (err) { setRegStatus({ type: 'error', text: 'Cannot access camera: ' + err.message }); }
+  };
+
+  const stopRegCamera = () => {
+    if (regStreamRef.current) { regStreamRef.current.getTracks().forEach(t => t.stop()); regStreamRef.current = null; }
+    if (intervalRef.current) { clearInterval(intervalRef.current); intervalRef.current = null; }
+    setRegCamActive(false); setCapturing(false);
+  };
+
+  const capturePhoto = async (num) => {
+    if (!regVideoRef.current) return false;
+    const canvas = document.createElement('canvas');
+    canvas.width  = regVideoRef.current.videoWidth;
+    canvas.height = regVideoRef.current.videoHeight;
+    canvas.getContext('2d').drawImage(regVideoRef.current, 0, 0);
+    const imageData = canvas.toDataURL('image/jpeg');
+    const faceName  = regForm.full_name.trim().split(' ')[0].toLowerCase();
+    try {
+      const res = await axios.post(`${API}/register/save-photo`, { image: imageData, face_folder: faceName, photo_num: num });
+      return res.data.success;
+    } catch { return false; }
+  };
+
+  const startAutoCapture = () => {
+    if (!regCamActive) { setRegStatus({ type: 'error', text: 'Start camera first!' }); return; }
+    if (photoCount >= TOTAL_PHOTOS) return;
+    setCapturing(true);
+    setRegStatus({ type: 'info', text: 'Auto capturing...' });
+    let count = photoCount;
+    intervalRef.current = setInterval(async () => {
+      if (count >= TOTAL_PHOTOS) {
+        clearInterval(intervalRef.current); setCapturing(false);
+        setRegStatus({ type: 'success', text: `✅ ${TOTAL_PHOTOS} photos captured! Click Register Student.` }); return;
+      }
+      const ok = await capturePhoto(count + 1);
+      if (ok) { count += 1; setPhotoCount(count); setRegStatus({ type: 'info', text: `Capturing... ${count}/${TOTAL_PHOTOS}` }); }
+    }, 500);
+  };
+
+  const stopAutoCapture = () => { if (intervalRef.current) clearInterval(intervalRef.current); setCapturing(false); setRegStatus({ type: 'info', text: `Paused at ${photoCount} photos.` }); };
+
+  const manualCapture = async () => {
+    if (!regCamActive) { setRegStatus({ type: 'error', text: 'Start camera first!' }); return; }
+    const ok = await capturePhoto(photoCount + 1);
+    if (ok) { setPhotoCount(p => p + 1); setRegStatus({ type: 'info', text: `📸 Photo ${photoCount + 1}/${TOTAL_PHOTOS} captured!` }); }
+    else setRegStatus({ type: 'error', text: 'No face detected! Try again.' });
+  };
+
+  const handleRegister = async () => {
+    if (!regForm.full_name || !regForm.enrollment_no || !regForm.semester || !regForm.birth_date || !regForm.gender || !regForm.mobile_no) {
+      setRegStatus({ type: 'error', text: 'Please fill all student details.' }); return;
+    }
+    if (photoCount < 10) { setRegStatus({ type: 'error', text: `Need at least 10 photos. Have ${photoCount}.` }); return; }
+    const faceName = regForm.full_name.trim().split(' ')[0].toLowerCase();
+    try {
+      const res = await axios.post(`${API}/students`, { ...regForm, face_folder: faceName });
+      if (!res.data.success) { setRegStatus({ type: 'error', text: res.data.message || 'Failed.' }); return; }
+      setRegistered(true); setTraining(true);
+      setRegStatus({ type: 'info', text: '🔄 Training face model... please wait.' });
+      stopRegCamera();
+      const trainRes = await axios.post(`${API}/register/train`);
+      if (trainRes.data.success) {
+        setRegStatus({ type: 'success', text: '✅ Student registered successfully!' });
+        setRegForm({ full_name: '', enrollment_no: '', semester: '', birth_date: '', gender: '', mobile_no: '' });
+        setPhotoCount(0); setRegistered(false); fetchAll();
+      } else { setRegStatus({ type: 'error', text: 'Training failed.' }); }
+    } catch (err) { setRegStatus({ type: 'error', text: 'Registration failed: ' + err.message }); }
+    setTraining(false);
+  };
+
   const tabs = [
     { key: 'dashboard',  label: '📊 Dashboard' },
     { key: 'students',   label: '🎓 Students' },
     { key: 'teachers',   label: '👨‍🏫 Teachers' },
     { key: 'addteacher', label: '➕ Add Teacher' },
-    { key: 'addhod',     label: '➕ Add HOD' },
     { key: 'addclass',   label: '➕ Add Class' },
     { key: 'alerts',     label: `🚨 Alerts (${alerts.length})` },
     { key: 'register',   label: '📷 Register Student' },
@@ -319,17 +396,70 @@ export default function AdminPanel() {
 
         {msg.text && <div style={msg.type === 'success' ? styles.success : styles.error}>{msg.text}</div>}
 
-        {/* Register Student */}
+        {/* Register Student — Embedded */}
         {activeTab === 'register' && (
           <div style={styles.card}>
-            <div style={styles.cardTitle}>📷 Register New Student</div>
-            <p style={{ color: '#555', fontSize: '14px', marginBottom: '16px' }}>
-              Register a new student with their personal details and face capture.
-              This will open in a new tab.
-            </p>
-            <button style={styles.registerBtn} onClick={() => window.open('/register', '_blank')}>
-              📷 Go to Student Registration →
-            </button>
+            <div style={styles.cardTitle}>🎓 Register New Student</div>
+            <div style={styles.regGrid}>
+              {/* Left — Form */}
+              <div>
+                {[
+                  ['full_name',     'Full Name *',     'text'],
+                  ['enrollment_no', 'Enrollment No *', 'text'],
+                  ['birth_date',    'Birth Date *',    'date'],
+                  ['mobile_no',     'Mobile No *',     'text'],
+                ].map(([key, label, type]) => (
+                  <div key={key} style={styles.formGroupReg}>
+                    <label style={styles.label}>{label}</label>
+                    <input style={styles.input} type={type} value={regForm[key]}
+                      onChange={e => setRegForm({ ...regForm, [key]: e.target.value })}
+                      placeholder={label} disabled={registered} />
+                  </div>
+                ))}
+                <div style={styles.formGroupReg}>
+                  <label style={styles.label}>Semester *</label>
+                  <select style={styles.select} value={regForm.semester}
+                    onChange={e => setRegForm({ ...regForm, semester: e.target.value })} disabled={registered}>
+                    <option value="">Select Semester</option>
+                    {[1,2,3,4,5,6,7,8].map(s => <option key={s} value={s}>Semester {s}</option>)}
+                  </select>
+                </div>
+                <div style={styles.formGroupReg}>
+                  <label style={styles.label}>Gender *</label>
+                  <select style={styles.select} value={regForm.gender}
+                    onChange={e => setRegForm({ ...regForm, gender: e.target.value })} disabled={registered}>
+                    <option value="">Select Gender</option>
+                    <option value="Male">Male</option>
+                    <option value="Female">Female</option>
+                    <option value="Other">Other</option>
+                  </select>
+                </div>
+                <button style={styles.submitBtn} onClick={handleRegister} disabled={training}>
+                  {training ? '🔄 Training Model...' : '✅ Register Student'}
+                </button>
+              </div>
+              {/* Right — Camera */}
+              <div>
+                <div style={styles.statusBox(regStatus.type)}>{regStatus.text}</div>
+                <video ref={regVideoRef} autoPlay playsInline style={styles.video} />
+                <div style={{ textAlign: 'center', fontSize: '14px', fontWeight: '700', color: '#555', marginBottom: '8px' }}>
+                  Photos: {photoCount} / {TOTAL_PHOTOS}
+                </div>
+                <div style={styles.progressBar}><div style={styles.progressFill(Math.round((photoCount / TOTAL_PHOTOS) * 100))} /></div>
+                <div style={styles.btnRow}>
+                  {!regCamActive
+                    ? <button style={styles.camBtn('#1565c0', false)} onClick={startRegCamera}>▶ Start Camera</button>
+                    : <button style={styles.camBtn('#555', false)} onClick={stopRegCamera}>⏹ Stop Camera</button>}
+                </div>
+                <div style={styles.btnRow}>
+                  {!capturing
+                    ? <button style={styles.camBtn('#c62828', !regCamActive || photoCount >= TOTAL_PHOTOS)} onClick={startAutoCapture} disabled={!regCamActive || photoCount >= TOTAL_PHOTOS}>🤖 Auto Capture</button>
+                    : <button style={styles.camBtn('#f57f17', false)} onClick={stopAutoCapture}>⏸ Pause</button>}
+                  <button style={styles.camBtn('#2e7d32', !regCamActive || capturing || photoCount >= TOTAL_PHOTOS)} onClick={manualCapture} disabled={!regCamActive || capturing || photoCount >= TOTAL_PHOTOS}>📸 Manual</button>
+                </div>
+                {photoCount > 0 && <div style={{ fontSize: '12px', color: '#888', textAlign: 'center' }}>💡 Move head slightly for better accuracy</div>}
+              </div>
+            </div>
           </div>
         )}
 
@@ -448,33 +578,6 @@ export default function AdminPanel() {
               ))}
             </div>
             <button style={styles.submitBtn} onClick={handleAddTeacher}>Add Teacher</button>
-          </div>
-        )}
-
-        {/* Add HOD */}
-        {activeTab === 'addhod' && (
-          <div style={styles.card}>
-            <div style={styles.cardTitle}>➕ Add New HOD</div>
-            <div style={styles.form}>
-              {[
-                ['full_name',  'Full Name *',  'text'],
-                ['email',      'Email *',      'email'],
-                ['department', 'Department',   'text'],
-                ['password',   'Password *',   'password'],
-              ].map(([key, label, type]) => (
-                <div key={key} style={styles.formGroup}>
-                  <label style={styles.label}>{label}</label>
-                  <input
-                    style={styles.input}
-                    type={type}
-                    value={hForm[key]}
-                    onChange={e => setHForm({ ...hForm, [key]: e.target.value })}
-                    placeholder={label}
-                  />
-                </div>
-              ))}
-            </div>
-            <button style={styles.submitBtn} onClick={handleAddHOD}>Add HOD</button>
           </div>
         )}
 

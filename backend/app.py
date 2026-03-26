@@ -13,7 +13,6 @@ from database import (
     add_student, get_all_students, get_student_by_enrollment,
     get_student_by_face_folder, delete_student,
     add_teacher, get_all_teachers, delete_teacher,
-    add_hod,
     login_user,
     add_class, get_all_classes,
     mark_attendance, get_todays_attendance,
@@ -30,8 +29,8 @@ CORS(app, supports_credentials=True)
 MODEL_PATH  = r"D:\8 SEM PROJECT\backend\trained_model.yml"
 LABELS_PATH = r"D:\8 SEM PROJECT\backend\labels.npy"
 
-model       = None
-label_dict  = {}
+model      = None
+label_dict = {}
 
 def load_model():
     global model, label_dict
@@ -56,10 +55,10 @@ def login():
     data     = request.json
     email    = data.get("email")
     password = data.get("password")
-    role     = data.get("role")  # teacher / hod / admin / student
+    role     = data.get("role")  # teacher / admin / student
 
     if role == "student":
-        student = get_student_by_enrollment(email)  # email = enrollment_no
+        student = get_student_by_enrollment(email)
         if student and student["mobile_no"] == password:
             session["user_id"]   = student["id"]
             session["user_role"] = "student"
@@ -96,7 +95,6 @@ def get_students():
 @app.route("/api/students/<int:student_id>", methods=["GET"])
 def get_student(student_id):
     conn = get_connection()
-    cur  = conn.cursor()
     from psycopg2.extras import RealDictCursor
     cur  = conn.cursor(cursor_factory=RealDictCursor)
     cur.execute("SELECT * FROM students WHERE id = %s", (student_id,))
@@ -158,22 +156,6 @@ def remove_teacher(teacher_id):
 
 
 # ════════════════════════════════════════════════════════════
-#   HOD ROUTES
-# ════════════════════════════════════════════════════════════
-
-@app.route("/api/hods", methods=["POST"])
-def create_hod():
-    data = request.json
-    hod_id = add_hod(
-        data["full_name"], data["email"],
-        data["department"], data["password"]
-    )
-    if hod_id:
-        return jsonify({"success": True, "id": hod_id})
-    return jsonify({"success": False, "message": "Email already exists"}), 400
-
-
-# ════════════════════════════════════════════════════════════
 #   CLASS ROUTES
 # ════════════════════════════════════════════════════════════
 
@@ -228,7 +210,6 @@ def recognize_face():
     image_data = data.get("image")
     class_id   = data.get("class_id", None)
 
-    # Decode base64 image from frontend
     image_bytes = base64.b64decode(image_data.split(",")[1])
     np_arr      = np.frombuffer(image_bytes, np.uint8)
     frame       = cv2.imdecode(np_arr, cv2.IMREAD_COLOR)
@@ -238,14 +219,13 @@ def recognize_face():
 
     results = []
     for (x, y, w, h) in faces:
-        face       = gray[y:y+h, x:x+w]
-        face       = cv2.resize(face, (200, 200))
+        face            = gray[y:y+h, x:x+w]
+        face            = cv2.resize(face, (200, 200))
         label, confidence = model.predict(face)
 
         if confidence < 100:
             name    = label_dict[label]
             student = get_student_by_face_folder(name)
-
             if student:
                 marked = mark_attendance(student["id"], class_id)
                 results.append({
@@ -269,7 +249,7 @@ def recognize_face():
 #   STUDENT REGISTRATION WITH FACE CAPTURE
 # ════════════════════════════════════════════════════════════
 
-PHOTOS_DIR  = r"D:\8 SEM PROJECT\photos"
+PHOTOS_DIR   = r"D:\8 SEM PROJECT\photos"
 TRAIN_SCRIPT = r"D:\8 SEM PROJECT\backend\train.py"
 
 @app.route("/api/register/save-photo", methods=["POST"])

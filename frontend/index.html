@@ -1,0 +1,584 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CampusAI — Intelligent Campus Vision System</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box;}
+:root{
+  --bg:#f8f7f4;--bg2:#f0ede8;--bg3:#e8e4de;--surface:#ede9e3;
+  --border:rgba(0,0,0,0.09);
+  --accent:#ff6b4a;--accent2:#ff8a6a;
+  --text:#0d0d0d;--text2:rgba(13,13,13,0.55);--text3:rgba(13,13,13,0.3);
+  --mono:'Geist Mono','Courier New',monospace;
+}
+html{scroll-behavior:smooth;}
+body{background:var(--bg);color:var(--text);font-family:var(--mono);overflow-x:hidden;cursor:none;}
+
+#cur{position:fixed;width:8px;height:8px;background:var(--accent);border-radius:50%;pointer-events:none;z-index:9999;transform:translate(-50%,-50%);transition:transform .1s,background .2s;}
+#cur2{position:fixed;width:36px;height:36px;border:1.5px solid rgba(255,107,74,.5);border-radius:50%;pointer-events:none;z-index:9998;transform:translate(-50%,-50%);transition:all .22s cubic-bezier(.16,1,.3,1);top:0;left:0;}
+body.cursor-hover #cur{transform:translate(-50%,-50%) scale(2.5);background:var(--accent2);}
+body.cursor-hover #cur2{width:56px;height:56px;border-color:rgba(255,107,74,.3);}
+
+nav{position:fixed;top:0;left:0;right:0;z-index:100;display:flex;align-items:center;justify-content:space-between;padding:20px 48px;border-bottom:1px solid var(--border);background:rgba(248,247,244,.92);backdrop-filter:blur(20px);}
+.nav-logo{font-size:13px;font-weight:600;letter-spacing:.12em;color:var(--text);text-transform:uppercase;}
+.nav-logo span{color:var(--accent);}
+.nav-links{display:flex;align-items:center;gap:36px;list-style:none;}
+.nav-links a{font-size:11px;font-weight:400;letter-spacing:.1em;color:var(--text2);text-decoration:none;text-transform:uppercase;transition:color .2s;}
+.nav-links a:hover{color:var(--text);}
+/* ─── shared IHB base (used by nav-cta and .ihb) ─── */
+.ihb-base{
+  position:relative;overflow:hidden;
+  display:inline-flex;align-items:center;gap:10px;
+  border-radius:999px;border:1px solid var(--border);
+  background:transparent;color:var(--text);
+  font-family:var(--mono);font-size:11px;font-weight:600;
+  letter-spacing:.1em;text-transform:uppercase;
+  text-decoration:none;cursor:none;
+  transition:border-color .3s;
+}
+.ihb-base:hover{border-color:var(--accent);}
+/* dot — IN THE FLEX FLOW, not absolute */
+.ihb-base .ihb-dot{
+  flex-shrink:0;width:8px;height:8px;border-radius:50%;
+  transition:transform .5s cubic-bezier(.16,1,.3,1);
+}
+.ihb-base:hover .ihb-dot{transform:scale(80);}
+/* label slides out */
+.ihb-base .ihb-label{
+  position:relative;z-index:1;white-space:nowrap;
+  transition:transform .5s cubic-bezier(.16,1,.3,1),opacity .45s;
+}
+.ihb-base:hover .ihb-label{transform:translateX(80px);opacity:0;}
+/* hover overlay slides in — z-index:10 so it's above the expanded dot */
+.ihb-base .ihb-hover{
+  position:absolute;inset:0;z-index:10;
+  display:flex;align-items:center;justify-content:center;gap:7px;
+  font-size:11px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;
+  white-space:nowrap;color:#fff;
+  transform:translateX(-50px);opacity:0;
+  transition:transform .5s cubic-bezier(.16,1,.3,1),opacity .45s;
+}
+.ihb-base:hover .ihb-hover{transform:translateX(0);opacity:1;}
+/* ─── nav CTA ─── */
+.nav-cta{padding:10px 22px;min-width:140px;}
+.nav-cta .ihb-dot{background:var(--accent);}
+/* ─── hero / CTA buttons ─── */
+.ihb{padding:14px 28px;min-width:160px;}
+.ihb.ihb-primary .ihb-dot{background:var(--accent);}
+.ihb.ihb-secondary .ihb-dot{background:var(--text);}
+
+.hero{min-height:100vh;display:flex;flex-direction:column;justify-content:flex-end;padding:0 48px 80px;position:relative;overflow:hidden;}
+.hero-grid{position:absolute;inset:0;background-image:linear-gradient(var(--border) 1px,transparent 1px),linear-gradient(90deg,var(--border) 1px,transparent 1px);background-size:80px 80px;pointer-events:none;z-index:0;}
+.hero-eyebrow{position:relative;z-index:1;font-size:11px;letter-spacing:.2em;color:var(--accent);text-transform:uppercase;margin-bottom:28px;display:flex;align-items:center;gap:12px;}
+.hero-eyebrow::before{content:'';display:inline-block;width:24px;height:1px;background:var(--accent);}
+.hero-title{position:relative;z-index:1;font-size:clamp(52px,8vw,120px);font-weight:700;line-height:.92;letter-spacing:-.03em;color:var(--text);margin-bottom:48px;}
+.hero-title .line{display:block;overflow:hidden;}
+.hero-title .word{display:inline-block;transform:translateY(110%);animation:slideUp .8s cubic-bezier(.16,1,.3,1) forwards;}
+.hero-title .ac{color:var(--accent);}
+.hero-bottom{position:relative;z-index:1;display:flex;align-items:flex-end;justify-content:space-between;gap:48px;}
+.hero-desc{max-width:400px;font-size:13px;line-height:1.7;color:var(--text2);font-weight:300;}
+.hero-actions{display:flex;gap:16px;align-items:center;flex-shrink:0;}
+/* ihb inherits all behaviour from ihb-base */
+.ihb-arrow{font-size:13px;line-height:1;}
+@keyframes spin{to{transform:rotate(360deg);}}
+.hero-line{position:absolute;bottom:0;left:48px;width:1px;height:80px;background:linear-gradient(to bottom,var(--accent),transparent);z-index:1;}
+
+.ticker{border-top:1px solid var(--border);border-bottom:1px solid var(--border);padding:16px 0;overflow:hidden;background:var(--bg2);}
+.ticker-track{display:flex;animation:ticker 24s linear infinite;white-space:nowrap;}
+.ticker-item{display:flex;align-items:center;gap:24px;padding:0 32px;font-size:11px;font-weight:500;letter-spacing:.18em;text-transform:uppercase;color:var(--text3);flex-shrink:0;}
+.ticker-item .dot{color:var(--accent);font-size:18px;line-height:1;}
+
+.sec-header{display:flex;align-items:flex-start;justify-content:space-between;padding:80px 48px 48px;border-bottom:1px solid var(--border);gap:48px;}
+.sec-lbl{font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:var(--text3);display:flex;align-items:center;gap:12px;flex-shrink:0;padding-top:6px;}
+.sec-lbl::before{content:'';width:20px;height:1px;background:var(--text3);}
+.sec-title{font-size:clamp(32px,4.5vw,64px);font-weight:700;line-height:1;letter-spacing:-.03em;color:var(--text);}
+.sec-title .ac{color:var(--accent);}
+
+.stats{display:grid;grid-template-columns:repeat(4,1fr);border-bottom:1px solid var(--border);}
+.stat{padding:56px 48px;border-right:1px solid var(--border);transition:background .3s;}
+.stat:last-child{border-right:none;}
+.stat:hover{background:var(--surface);}
+.stat-num{font-size:clamp(36px,4vw,56px);font-weight:700;color:var(--text);letter-spacing:-.04em;line-height:1;margin-bottom:12px;}
+.stat-num .u{color:var(--accent);}
+.stat-lbl{font-size:11px;font-weight:300;color:var(--text2);letter-spacing:.06em;line-height:1.5;}
+
+.feat-grid{display:grid;grid-template-columns:repeat(3,1fr);}
+.feat{padding:56px 48px;border-right:1px solid var(--border);border-bottom:1px solid var(--border);position:relative;overflow:hidden;transition:background .3s;}
+.feat:nth-child(3n){border-right:none;}
+.feat:hover{background:var(--surface);}
+.feat-n{font-size:11px;color:var(--text3);letter-spacing:.15em;margin-bottom:32px;}
+.feat-icon{width:40px;height:40px;margin-bottom:24px;color:var(--accent);}
+.feat-title{font-size:18px;font-weight:600;color:var(--text);letter-spacing:-.02em;margin-bottom:14px;line-height:1.2;}
+.feat-desc{font-size:12px;font-weight:300;color:var(--text2);line-height:1.7;}
+.feat-tag{display:inline-block;margin-top:24px;font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);border:1px solid rgba(255,107,74,.3);padding:4px 10px;}
+
+.proc{display:grid;grid-template-columns:1fr 1fr;min-height:80vh;}
+.proc-l{padding:80px 48px;border-right:1px solid var(--border);display:flex;flex-direction:column;justify-content:space-between;}
+.proc-r{padding:80px 48px;display:flex;flex-direction:column;}
+.proc-step{padding:32px 0;border-bottom:1px solid var(--border);display:grid;grid-template-columns:56px 1fr;gap:24px;align-items:start;cursor:none;transition:padding-left .3s;}
+.proc-step:first-child{border-top:1px solid var(--border);}
+.proc-step:hover{padding-left:8px;}
+.step-n{font-size:11px;color:var(--text3);letter-spacing:.15em;padding-top:4px;}
+.step-title{font-size:20px;font-weight:600;color:var(--text);letter-spacing:-.02em;margin-bottom:10px;}
+.step-desc{font-size:12px;font-weight:300;color:var(--text2);line-height:1.7;}
+.proc-ascii{font-size:9px;line-height:1.2;color:var(--text3);letter-spacing:.05em;font-family:var(--mono);transition:color .5s;margin-bottom:32px;}
+.proc-ascii:hover{color:var(--accent);}
+
+.cases{display:grid;grid-template-columns:repeat(2,1fr);}
+.case{padding:64px 48px;border-right:1px solid var(--border);border-bottom:1px solid var(--border);position:relative;overflow:hidden;cursor:none;transition:background .4s;min-height:320px;display:flex;flex-direction:column;justify-content:space-between;}
+.case:nth-child(2n){border-right:none;}
+.case:hover{background:var(--surface);}
+.case-top{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:24px;}
+.case-tag{font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--accent);border:1px solid rgba(255,107,74,.3);padding:4px 10px;}
+.case-idx{font-size:11px;color:var(--text3);letter-spacing:.1em;}
+.case-title{font-size:clamp(24px,3vw,36px);font-weight:700;letter-spacing:-.03em;color:var(--text);line-height:1.1;margin-bottom:16px;}
+.case-desc{font-size:12px;font-weight:300;color:var(--text2);line-height:1.7;margin-bottom:32px;}
+.case-arrow{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--text3);display:flex;align-items:center;gap:10px;transition:color .2s,gap .2s;}
+.case:hover .case-arrow{color:var(--accent);gap:16px;}
+
+.tech-wrap{display:grid;grid-template-columns:1fr 1fr;border-top:1px solid var(--border);border-bottom:1px solid var(--border);}
+.tech-l{padding:80px 48px;border-right:1px solid var(--border);}
+.tech-r{padding:80px 48px;display:flex;flex-direction:column;gap:2px;}
+.tech-row{display:flex;align-items:center;justify-content:space-between;padding:20px 0;border-bottom:1px solid var(--border);font-size:12px;cursor:none;transition:padding-left .3s;}
+.tech-row:last-child{border-bottom:none;}
+.tech-row:hover{padding-left:8px;}
+.tech-name{font-weight:500;color:var(--text);letter-spacing:.04em;}
+.tech-type{font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--text3);}
+.tech-bw{width:120px;height:2px;background:var(--border);border-radius:2px;overflow:hidden;}
+.tech-b{height:100%;background:var(--accent);border-radius:2px;transform-origin:left;transition:transform 1s cubic-bezier(.16,1,.3,1);transform:scaleX(0);}
+.tech-row.vis .tech-b{transform:scaleX(1);}
+
+.ascii-sec{padding:80px 48px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:80px;overflow:hidden;}
+.ascii-art{font-family:var(--mono);font-size:8.5px;line-height:1.15;color:var(--text3);letter-spacing:.04em;flex-shrink:0;transition:color .6s;cursor:none;}
+.ascii-art:hover{color:var(--accent);}
+.ascii-info{flex:1;}
+.ascii-info h2{font-size:clamp(28px,3.5vw,48px);font-weight:700;letter-spacing:-.03em;color:var(--text);margin-bottom:20px;line-height:1.1;}
+.ascii-info p{font-size:13px;font-weight:300;color:var(--text2);line-height:1.8;max-width:480px;}
+
+.cta-sec{padding:120px 48px;display:flex;flex-direction:column;align-items:flex-start;position:relative;overflow:hidden;border-bottom:1px solid var(--border);}
+.cta-bg{position:absolute;right:-20px;bottom:-60px;font-size:clamp(120px,18vw,280px);font-weight:700;letter-spacing:-.05em;color:rgba(255,255,255,.02);pointer-events:none;user-select:none;white-space:nowrap;}
+.cta-lbl{font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:var(--accent);margin-bottom:28px;display:flex;align-items:center;gap:12px;}
+.cta-lbl::before{content:'';width:20px;height:1px;background:var(--accent);}
+.cta-h{font-size:clamp(40px,6vw,88px);font-weight:700;letter-spacing:-.04em;line-height:.94;color:var(--text);margin-bottom:48px;position:relative;z-index:1;}
+.cta-h .ac{color:var(--accent);}
+
+footer{padding:64px 48px 40px;border-top:1px solid var(--border);display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:48px;}
+.ft-logo{font-size:14px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--text);margin-bottom:16px;}
+.ft-logo span{color:var(--accent);}
+.ft-tag{font-size:11px;color:var(--text3);line-height:1.6;font-weight:300;max-width:220px;}
+.ft-col-h{font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:var(--text3);margin-bottom:20px;}
+.ft-links{list-style:none;display:flex;flex-direction:column;gap:10px;}
+.ft-links a{font-size:12px;font-weight:300;color:var(--text2);text-decoration:none;transition:color .2s;letter-spacing:.03em;}
+.ft-links a:hover{color:var(--accent);}
+.ft-bottom{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;padding-top:40px;border-top:1px solid var(--border);font-size:10px;color:var(--text3);letter-spacing:.12em;}
+
+.reveal{opacity:0;transform:translateY(32px);transition:opacity .8s cubic-bezier(.16,1,.3,1),transform .8s cubic-bezier(.16,1,.3,1);}
+.reveal.vis{opacity:1;transform:translateY(0);}
+.d1{transition-delay:.1s;}.d2{transition-delay:.2s;}.d3{transition-delay:.3s;}.d4{transition-delay:.4s;}
+
+@keyframes slideUp{to{transform:translateY(0);}}
+@keyframes ticker{from{transform:translateX(0);}to{transform:translateX(-50%);}}
+
+::-webkit-scrollbar{width:3px;}
+::-webkit-scrollbar-track{background:var(--bg2);}
+::-webkit-scrollbar-thumb{background:rgba(0,0,0,0.15);}
+::-webkit-scrollbar-thumb:hover{background:var(--accent);}
+
+@media(max-width:900px){
+  nav{padding:16px 24px;}.nav-links{display:none;}
+  .hero{padding:0 24px 64px;}.hero-line{left:24px;}
+  .sec-header{padding:56px 24px 36px;flex-direction:column;}
+  .stats{grid-template-columns:repeat(2,1fr);}.stat{padding:36px 24px;}.stat:nth-child(2){border-right:none;}
+  .feat-grid{grid-template-columns:1fr;}.feat{border-right:none;}
+  .proc{grid-template-columns:1fr;}.proc-l{border-right:none;border-bottom:1px solid var(--border);}.proc-l,.proc-r{padding:48px 24px;}
+  .cases{grid-template-columns:1fr;}.case{border-right:none;}
+  .tech-wrap{grid-template-columns:1fr;}.tech-l,.tech-r{padding:48px 24px;}.tech-l{border-right:none;border-bottom:1px solid var(--border);}
+  .cta-sec{padding:80px 24px;}
+  .ascii-sec{flex-direction:column;padding:56px 24px;gap:40px;}
+  footer{grid-template-columns:1fr 1fr;padding:48px 24px 32px;}
+  .ft-bottom{grid-column:1/-1;flex-direction:column;gap:12px;text-align:center;}
+}
+</style>
+</head>
+<body>
+<div id="cur"></div>
+<div id="cur2"></div>
+
+<nav>
+  <div class="nav-logo">Campus<span>AI</span></div>
+  <ul class="nav-links">
+    <li><a href="#about">About</a></li>
+    <li><a href="#features">Features</a></li>
+    <li><a href="#how">Process</a></li>
+    <li><a href="#usecases">Use Cases</a></li>
+    <li><a href="#tech">Tech</a></li>
+  </ul>
+  <a href="#contact" class="ihb-base nav-cta">
+    <span class="ihb-dot"></span>
+    <span class="ihb-label">Request Demo</span>
+    <span class="ihb-hover">Request Demo <span class="ihb-arrow">→</span></span>
+  </a>
+</nav>
+
+<section class="hero" id="about">
+  <div class="hero-grid"></div>
+  <div class="hero-line"></div>
+  <div class="hero-eyebrow">Intelligent Campus Vision System</div>
+  <h1 class="hero-title">
+    <span class="line"><span class="word" style="animation-delay:.05s">Campus</span></span>
+    <span class="line"><span class="word ac" style="animation-delay:.18s">Sees</span></span>
+    <span class="line"><span class="word" style="animation-delay:.31s">Everything.</span></span>
+  </h1>
+  <div class="hero-bottom">
+    <p class="hero-desc">AI-powered real-time video analytics for smarter, safer university campuses. Monitor attendance, detect anomalies, and optimize spaces — from a single platform.</p>
+    <div class="hero-actions">
+      <a href="#features" class="ihb-base ihb ihb-primary">
+        <span class="ihb-dot"></span>
+        <span class="ihb-label">Explore Features</span>
+        <span class="ihb-hover">Explore Features <span class="ihb-arrow">→</span></span>
+      </a>
+      <a href="#how" class="ihb-base ihb ihb-secondary">
+        <span class="ihb-dot"></span>
+        <span class="ihb-label">How It Works</span>
+        <span class="ihb-hover">How It Works <span class="ihb-arrow">→</span></span>
+      </a>
+    </div>
+  </div>
+</section>
+
+<div class="ticker">
+  <div class="ticker-track">
+    <span class="ticker-item"><span class="dot">◆</span> Real-Time Detection</span>
+    <span class="ticker-item"><span class="dot">◆</span> Crowd Analytics</span>
+    <span class="ticker-item"><span class="dot">◆</span> Attendance Automation</span>
+    <span class="ticker-item"><span class="dot">◆</span> Anomaly Alerts</span>
+    <span class="ticker-item"><span class="dot">◆</span> Space Optimization</span>
+    <span class="ticker-item"><span class="dot">◆</span> Privacy First</span>
+    <span class="ticker-item"><span class="dot">◆</span> 99% Accuracy</span>
+    <span class="ticker-item"><span class="dot">◆</span> Edge Computing</span>
+    <span class="ticker-item"><span class="dot">◆</span> Real-Time Detection</span>
+    <span class="ticker-item"><span class="dot">◆</span> Crowd Analytics</span>
+    <span class="ticker-item"><span class="dot">◆</span> Attendance Automation</span>
+    <span class="ticker-item"><span class="dot">◆</span> Anomaly Alerts</span>
+    <span class="ticker-item"><span class="dot">◆</span> Space Optimization</span>
+    <span class="ticker-item"><span class="dot">◆</span> Privacy First</span>
+    <span class="ticker-item"><span class="dot">◆</span> 99% Accuracy</span>
+    <span class="ticker-item"><span class="dot">◆</span> Edge Computing</span>
+  </div>
+</div>
+
+<div class="stats reveal" id="stats">
+  <div class="stat"><div class="stat-num" id="s0">99<span class="u">%</span></div><div class="stat-lbl">Detection accuracy<br>across all camera feeds</div></div>
+  <div class="stat"><div class="stat-num" id="s1">12<span class="u">ms</span></div><div class="stat-lbl">Average inference<br>latency per frame</div></div>
+  <div class="stat"><div class="stat-num" id="s2">50<span class="u">k+</span></div><div class="stat-lbl">Students monitored<br>in real-time daily</div></div>
+  <div class="stat"><div class="stat-num" id="s3">6<span class="u">x</span></div><div class="stat-lbl">Faster incident response<br>vs. manual systems</div></div>
+</div>
+
+<section id="features">
+  <div class="sec-header">
+    <div class="sec-lbl">Core Capabilities</div>
+    <h2 class="sec-title reveal">What <span class="ac">CampusAI</span><br>Can Do</h2>
+  </div>
+  <div class="feat-grid">
+    <div class="feat reveal">
+      <div class="feat-n">01</div>
+      <svg class="feat-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+      <div class="feat-title">Real-Time Person Detection</div>
+      <div class="feat-desc">YOLOv8-powered pipeline processes live streams with sub-15ms latency, identifying individuals, crowds, and movement patterns campus-wide.</div>
+      <span class="feat-tag">Computer Vision</span>
+    </div>
+    <div class="feat reveal d1">
+      <div class="feat-n">02</div>
+      <svg class="feat-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/><path d="M9 12h6M9 16h4"/></svg>
+      <div class="feat-title">Automated Attendance</div>
+      <div class="feat-desc">Replace paper registers with camera-based tracking. Logs entries, exits, and durations with full audit trails and exportable reports for your LMS.</div>
+      <span class="feat-tag">Automation</span>
+    </div>
+    <div class="feat reveal d2">
+      <div class="feat-n">03</div>
+      <svg class="feat-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+      <div class="feat-title">Anomaly Detection</div>
+      <div class="feat-desc">ML models flag unusual behaviors — unauthorized access, crowd surges, loitering — and push instant alerts to security staff mobile devices.</div>
+      <span class="feat-tag">Safety</span>
+    </div>
+    <div class="feat reveal">
+      <div class="feat-n">04</div>
+      <svg class="feat-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
+      <div class="feat-title">Heatmap Analytics</div>
+      <div class="feat-desc">Visualize foot traffic density across libraries, cafeterias, and labs. Understand peak usage patterns to optimize staff scheduling and resources.</div>
+      <span class="feat-tag">Analytics</span>
+    </div>
+    <div class="feat reveal d1">
+      <div class="feat-n">05</div>
+      <svg class="feat-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+      <div class="feat-title">Live Dashboard</div>
+      <div class="feat-desc">Centralised web dashboard with live feeds, zone occupancy widgets, trend charts, and configurable alert thresholds — from any device on your network.</div>
+      <span class="feat-tag">Dashboard</span>
+    </div>
+    <div class="feat reveal d2">
+      <div class="feat-n">06</div>
+      <svg class="feat-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+      <div class="feat-title">Privacy-Safe Architecture</div>
+      <div class="feat-desc">All processing runs on-premise. No biometric data leaves your infrastructure. GDPR, FERPA, and university data governance compliant by design.</div>
+      <span class="feat-tag">Privacy</span>
+    </div>
+  </div>
+</section>
+
+<div class="ascii-sec">
+  <pre class="ascii-art">
+  ████████╗
+  ██╔═════╝
+  ██║ ██████╗  ██╗███████╗
+  ██║██╔═══██╗ ██║██╔════╝
+  ██║███████║  ██║███████╗
+  ██║██╔═══╝   ██║╚════██║
+  ╚████████╗██╗██║███████║
+   ╚═══════╝╚═╝╚═╝╚══════╝
+  ·  ·  ·  ·  ·  ·  ·  ·
+  [CAM_01]▓▓▓░░ 78%  LIVE
+  [CAM_02]▓▓▓▓░ 91%  LIVE
+  [CAM_03]▓▓░░░ 42%  LIVE
+  [CAM_04]▓▓▓▓▓ 99%  LIVE
+  ·  ·  ·  ·  ·  ·  ·  ·
+  INFERENCE_TIME: 11.4ms
+  DETECTIONS:     2,847
+  ZONES_ACTIVE:   14/16
+  ALERTS:         0
+  </pre>
+  <div class="ascii-info reveal">
+    <h2>Built for the<br><span style="color:var(--accent)">modern campus.</span></h2>
+    <p>CampusAI integrates with your existing CCTV infrastructure. No rip-and-replace. Our edge compute nodes attach to any IP camera and begin delivering insights within hours of installation.</p>
+  </div>
+</div>
+
+<section id="how">
+  <div class="sec-header">
+    <div class="sec-lbl">Process</div>
+    <h2 class="sec-title reveal">How It<br><span class="ac">Works</span></h2>
+  </div>
+  <div class="proc">
+    <div class="proc-l">
+      <pre class="proc-ascii">
+ PIPELINE ──────────────
+ │
+ ├─ [INPUT]   IP Cameras
+ │            ↓ RTSP stream
+ ├─ [EDGE]    Inference Node
+ │            ↓ detections JSON
+ ├─ [BROKER]  MQTT / Kafka
+ │            ↓ events
+ ├─ [API]     FastAPI Backend
+ │            ↓ REST + WS
+ └─ [CLIENT]  Dashboard UI
+               ↓ alerts
+ STATUS: ● NOMINAL
+      </pre>
+      <p style="font-size:12px;color:var(--text2);line-height:1.7;font-weight:300;max-width:400px;">Event-driven architecture ensures zero data bottlenecks. Each component scales independently, from a single-camera pilot to a 500-feed university deployment.</p>
+    </div>
+    <div class="proc-r">
+      <div class="proc-step reveal">
+        <div class="step-n">01</div>
+        <div><div class="step-title">Connect Cameras</div><div class="step-desc">Point our edge agent at any RTSP stream — IP cameras, CCTV DVRs, or USB webcams. Auto-discovery scans your network and registers feeds in minutes.</div></div>
+      </div>
+      <div class="proc-step reveal d1">
+        <div class="step-n">02</div>
+        <div><div class="step-title">AI Inference</div><div class="step-desc">YOLOv8 runs on our edge nodes — NVIDIA Jetson or standard GPU servers. Detections annotated with bounding boxes, confidence scores, and zone labels in real time.</div></div>
+      </div>
+      <div class="proc-step reveal d2">
+        <div class="step-n">03</div>
+        <div><div class="step-title">Event Streaming</div><div class="step-desc">All detection events are published to a Kafka topic, enriched with spatial metadata, and stored in TimescaleDB for historical analysis and reporting.</div></div>
+      </div>
+      <div class="proc-step reveal d3">
+        <div class="step-n">04</div>
+        <div><div class="step-title">Act on Insights</div><div class="step-desc">Dashboard alerts, automated reports, LMS integrations, and REST webhooks let your team act immediately on what the AI sees — across every corner of campus.</div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="usecases">
+  <div class="sec-header">
+    <div class="sec-lbl">Applications</div>
+    <h2 class="sec-title reveal">Built For<br><span class="ac">Every</span><br>Scenario</h2>
+  </div>
+  <div class="cases">
+    <div class="case reveal">
+      <div>
+        <div class="case-top"><span class="case-tag">Academic</span><span class="case-idx">01 / 04</span></div>
+        <div class="case-title">Lecture Hall<br>Attendance</div>
+        <div class="case-desc">Automatically log which students attend each lecture. Export to your LMS. No RFID cards, no QR codes — just walk in.</div>
+      </div>
+      <div class="case-arrow">View Details <span>→</span></div>
+    </div>
+    <div class="case reveal d1">
+      <div>
+        <div class="case-top"><span class="case-tag">Security</span><span class="case-idx">02 / 04</span></div>
+        <div class="case-title">Perimeter<br>Monitoring</div>
+        <div class="case-desc">Detect unauthorized entries, after-hours access, or abandoned objects around campus boundaries. Instant push alerts to security dispatch.</div>
+      </div>
+      <div class="case-arrow">View Details <span>→</span></div>
+    </div>
+    <div class="case reveal">
+      <div>
+        <div class="case-top"><span class="case-tag">Facilities</span><span class="case-idx">03 / 04</span></div>
+        <div class="case-title">Space Utilization<br>Analytics</div>
+        <div class="case-desc">Know which rooms, labs, and canteen areas are over- or under-used. Inform facility planning with real occupancy data rather than guesswork.</div>
+      </div>
+      <div class="case-arrow">View Details <span>→</span></div>
+    </div>
+    <div class="case reveal d1">
+      <div>
+        <div class="case-top"><span class="case-tag">Emergency</span><span class="case-idx">04 / 04</span></div>
+        <div class="case-title">Crowd Safety<br>Alerts</div>
+        <div class="case-desc">Real-time density maps help evacuation coordinators identify bottlenecks and guide safe, efficient egress during emergencies or large events.</div>
+      </div>
+      <div class="case-arrow">View Details <span>→</span></div>
+    </div>
+  </div>
+</section>
+
+<section id="tech">
+  <div class="sec-header">
+    <div class="sec-lbl">Technology</div>
+    <h2 class="sec-title reveal">The Stack<br>Behind<br><span class="ac">CampusAI</span></h2>
+  </div>
+  <div class="tech-wrap">
+    <div class="tech-l reveal">
+      <p style="font-size:13px;color:var(--text2);line-height:1.8;font-weight:300;max-width:420px;margin-bottom:40px;">Every component is chosen for reliability at scale. Open-source foundations with commercial-grade hardening. Runs on commodity hardware or your existing server infrastructure.</p>
+      <div style="font-size:11px;color:var(--text3);letter-spacing:.12em;text-transform:uppercase;margin-bottom:16px;">Deployment Options</div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;">
+        <span style="border:1px solid var(--border);padding:8px 16px;font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--text2);">On-Premise</span>
+        <span style="border:1px solid var(--border);padding:8px 16px;font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--text2);">Private Cloud</span>
+        <span style="border:1px solid var(--border);padding:8px 16px;font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--text2);">Hybrid Edge</span>
+      </div>
+    </div>
+    <div class="tech-r">
+      <div class="tech-row reveal"><span class="tech-name">YOLOv8 / Ultralytics</span><span class="tech-type">CV Model</span><div class="tech-bw"><div class="tech-b" style="width:92%"></div></div></div>
+      <div class="tech-row reveal d1"><span class="tech-name">Python / FastAPI</span><span class="tech-type">Backend</span><div class="tech-bw"><div class="tech-b" style="width:88%"></div></div></div>
+      <div class="tech-row reveal d2"><span class="tech-name">Apache Kafka</span><span class="tech-type">Event Stream</span><div class="tech-bw"><div class="tech-b" style="width:78%"></div></div></div>
+      <div class="tech-row reveal d1"><span class="tech-name">React + TypeScript</span><span class="tech-type">Dashboard</span><div class="tech-bw"><div class="tech-b" style="width:85%"></div></div></div>
+      <div class="tech-row reveal d2"><span class="tech-name">TimescaleDB</span><span class="tech-type">Time-Series DB</span><div class="tech-bw"><div class="tech-b" style="width:74%"></div></div></div>
+      <div class="tech-row reveal d3"><span class="tech-name">NVIDIA Jetson / CUDA</span><span class="tech-type">Edge Compute</span><div class="tech-bw"><div class="tech-b" style="width:80%"></div></div></div>
+      <div class="tech-row reveal d1"><span class="tech-name">Docker + Kubernetes</span><span class="tech-type">Orchestration</span><div class="tech-bw"><div class="tech-b" style="width:70%"></div></div></div>
+    </div>
+  </div>
+</section>
+
+<section class="cta-sec" id="contact">
+  <div class="cta-bg">CAMPUS</div>
+  <div class="cta-lbl">Get Started</div>
+  <h2 class="cta-h reveal">Ready to<br>see your<br>campus <span class="ac">clearly?</span></h2>
+  <div style="display:flex;gap:16px;flex-wrap:wrap;">
+    <a href="mailto:hello@campusai.edu" class="ihb-base ihb ihb-primary reveal d1">
+      <span class="ihb-dot"></span>
+      <span class="ihb-label">Request a Demo</span>
+      <span class="ihb-hover">Request a Demo <span class="ihb-arrow">→</span></span>
+    </a>
+    <a href="#features" class="ihb-base ihb ihb-secondary reveal d2">
+      <span class="ihb-dot"></span>
+      <span class="ihb-label">Read Docs</span>
+      <span class="ihb-hover">Read Docs <span class="ihb-arrow">→</span></span>
+    </a>
+  </div>
+</section>
+
+<footer>
+  <div>
+    <div class="ft-logo">Campus<span>AI</span></div>
+    <p class="ft-tag">Intelligent vision for the modern university campus.</p>
+  </div>
+  <div>
+    <div class="ft-col-h">Product</div>
+    <ul class="ft-links">
+      <li><a href="#features">Features</a></li>
+      <li><a href="#how">How It Works</a></li>
+      <li><a href="#usecases">Use Cases</a></li>
+      <li><a href="#tech">Technology</a></li>
+    </ul>
+  </div>
+  <div>
+    <div class="ft-col-h">Resources</div>
+    <ul class="ft-links">
+      <li><a href="#">Documentation</a></li>
+      <li><a href="#">API Reference</a></li>
+      <li><a href="#">Case Studies</a></li>
+      <li><a href="#">Research Paper</a></li>
+    </ul>
+  </div>
+  <div>
+    <div class="ft-col-h">Contact</div>
+    <ul class="ft-links">
+      <li><a href="#">Request Demo</a></li>
+      <li><a href="#">GitHub</a></li>
+      <li><a href="#">LinkedIn</a></li>
+      <li><a href="#">hello@campusai.edu</a></li>
+    </ul>
+  </div>
+  <div class="ft-bottom">
+    <span>© 2026 CampusAI — College Project</span>
+    <span>Built with Python · YOLOv8 · React</span>
+  </div>
+</footer>
+
+<script>
+// CURSOR
+const cur=document.getElementById('cur'),cur2=document.getElementById('cur2');
+let mx=0,my=0,cx=0,cy=0;
+document.addEventListener('mousemove',e=>{mx=e.clientX;my=e.clientY;cur.style.left=mx+'px';cur.style.top=my+'px';});
+(function lc(){cx+=(mx-cx)*.12;cy+=(my-cy)*.12;cur2.style.left=cx+'px';cur2.style.top=cy+'px';requestAnimationFrame(lc);})();
+document.querySelectorAll('a,button,.feat,.stat,.case,.proc-step,.tech-row,.ihb,.nav-cta').forEach(el=>{
+  el.addEventListener('mouseenter',()=>document.body.classList.add('cursor-hover'));
+  el.addEventListener('mouseleave',()=>document.body.classList.remove('cursor-hover'));
+});
+
+// SCROLL REVEAL
+const ro=new IntersectionObserver(entries=>{
+  entries.forEach(e=>{if(e.isIntersecting)e.target.classList.add('vis');});
+},{threshold:.12});
+document.querySelectorAll('.reveal').forEach(el=>ro.observe(el));
+
+// TECH BAR REVEAL
+const to=new IntersectionObserver(entries=>{
+  entries.forEach(e=>{if(e.isIntersecting)e.target.classList.add('vis');});
+},{threshold:.3});
+document.querySelectorAll('.tech-row').forEach(el=>to.observe(el));
+
+// STATS COUNTER
+function counter(el,target,suffix=''){
+  let start=0;
+  const d=1600,step=ts=>{
+    if(!start)start=ts;
+    const p=Math.min((ts-start)/d,1),ease=1-Math.pow(1-p,4);
+    el.innerHTML=Math.floor(ease*target)+suffix;
+    if(p<1)requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+let statsAnim=false;
+new IntersectionObserver(entries=>{
+  if(entries[0].isIntersecting&&!statsAnim){
+    statsAnim=true;
+    const s0=document.getElementById('s0'),s1=document.getElementById('s1'),s2=document.getElementById('s2'),s3=document.getElementById('s3');
+    s0.innerHTML='<span id="n0">0</span><span class="u">%</span>';
+    s1.innerHTML='<span id="n1">0</span><span class="u">ms</span>';
+    s2.innerHTML='<span id="n2">0</span><span class="u">k+</span>';
+    s3.innerHTML='<span id="n3">0</span><span class="u">x</span>';
+    counter(document.getElementById('n0'),99);
+    counter(document.getElementById('n1'),12);
+    counter(document.getElementById('n2'),50);
+    counter(document.getElementById('n3'),6);
+  }
+},{threshold:.4}).observe(document.getElementById('stats'));
+
+// PARALLAX GRID
+window.addEventListener('scroll',()=>{
+  document.querySelector('.hero-grid').style.transform=`translateY(${window.scrollY*.15}px)`;
+});
+</script>
+</body>
+</html>

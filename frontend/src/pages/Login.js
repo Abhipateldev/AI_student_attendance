@@ -43,7 +43,7 @@ const styles = {
   },
   roleGrid: {
     display: 'grid',
-    gridTemplateColumns: '1fr 1fr',
+    gridTemplateColumns: '1fr 1fr 1fr',
     gap: '10px',
     marginBottom: '24px',
   },
@@ -105,17 +105,16 @@ const styles = {
 };
 
 export default function Login() {
-  const [role, setRole]       = useState('student');
-  const [email, setEmail]     = useState('');
+  const [role, setRole]         = useState('student');
+  const [email, setEmail]       = useState('');
   const [password, setPassword] = useState('');
-  const [error, setError]     = useState('');
-  const [loading, setLoading] = useState(false);
-  const navigate              = useNavigate();
+  const [error, setError]       = useState('');
+  const [loading, setLoading]   = useState(false);
+  const navigate                = useNavigate();
 
   const roles = [
     { key: 'student', label: '🎓 Student' },
     { key: 'teacher', label: '👨‍🏫 Teacher' },
-    { key: 'hod',     label: '🏛️ HOD' },
     { key: 'admin',   label: '⚙️ Admin' },
   ];
 
@@ -147,7 +146,7 @@ export default function Login() {
           <div style={styles.subtitle}>Face Recognition Based Attendance</div>
         </div>
 
-        {/* Role Selection */}
+        {/* Role Selection — 3 roles only */}
         <div style={styles.roleGrid}>
           {roles.map(r => (
             <button
@@ -162,7 +161,6 @@ export default function Login() {
 
         {error && <div style={styles.error}>{error}</div>}
 
-        {/* Email / Enrollment */}
         <label style={styles.label}>
           {role === 'student' ? 'Enrollment No' : 'Email'}
         </label>
@@ -173,7 +171,6 @@ export default function Login() {
           onChange={e => setEmail(e.target.value)}
         />
 
-        {/* Password */}
         <label style={styles.label}>
           {role === 'student' ? 'Mobile No (Password)' : 'Password'}
         </label>
