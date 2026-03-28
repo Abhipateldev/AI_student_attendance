@@ -1,650 +1,517 @@
-import React, { useState, useEffect, useRef } from 'react';
-import axios from 'axios';
-import { useNavigate } from 'react-router-dom';
+import React, { useState, useEffect, useRef, useCallback } from "react";
+import axios from "axios";
+import { C, fonts, Icons, Card, StatCard, ProgressBar, Badge, LiveDot, Avatar, Sidebar } from "../theme";
 
-const API = 'http://localhost:5000/api';
-const TOTAL_PHOTOS = 30;
+const API = "http://localhost:5000";
 
-const styles = {
-  container: { minHeight: '100vh', background: '#f0f2f5' },
-  navbar: {
-    background: 'linear-gradient(135deg, #b71c1c, #c62828)',
-    padding: '16px 32px',
-    display: 'flex',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    color: '#fff',
-    boxShadow: '0 2px 10px rgba(0,0,0,0.2)',
-  },
-  navTitle: { fontSize: '20px', fontWeight: '700' },
-  navUser:  { fontSize: '14px', opacity: 0.85 },
-  logoutBtn: {
-    background: 'rgba(255,255,255,0.2)',
-    border: 'none',
-    color: '#fff',
-    padding: '8px 16px',
-    borderRadius: '8px',
-    cursor: 'pointer',
-  },
-  content: { padding: '32px' },
-  statsGrid: {
-    display: 'grid',
-    gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
-    gap: '16px',
-    marginBottom: '24px',
-  },
-  statCard: (color) => ({
-    background: '#fff',
-    borderRadius: '12px',
-    padding: '20px',
-    boxShadow: '0 2px 10px rgba(0,0,0,0.08)',
-    borderLeft: `4px solid ${color}`,
-  }),
-  statValue: (color) => ({ fontSize: '28px', fontWeight: '800', color }),
-  statLabel: { fontSize: '12px', color: '#888', marginTop: '4px' },
-  tabBar: {
-    display: 'flex',
-    gap: '8px',
-    marginBottom: '24px',
-    flexWrap: 'wrap',
-  },
-  tab: (active) => ({
-    padding: '10px 20px',
-    borderRadius: '8px',
-    border: 'none',
-    background: active ? '#c62828' : '#fff',
-    color: active ? '#fff' : '#555',
-    fontWeight: active ? '700' : '400',
-    cursor: 'pointer',
-    boxShadow: '0 2px 6px rgba(0,0,0,0.08)',
-    fontSize: '14px',
-  }),
-  card: {
-    background: '#fff',
-    borderRadius: '12px',
-    padding: '24px',
-    boxShadow: '0 2px 10px rgba(0,0,0,0.08)',
-    marginBottom: '24px',
-  },
-  cardTitle: {
-    fontSize: '16px',
-    fontWeight: '700',
-    color: '#b71c1c',
-    marginBottom: '16px',
-    borderBottom: '2px solid #ffebee',
-    paddingBottom: '8px',
-  },
-  table: { width: '100%', borderCollapse: 'collapse' },
-  th: {
-    textAlign: 'left',
-    padding: '10px 12px',
-    background: '#ffebee',
-    color: '#b71c1c',
-    fontSize: '13px',
-    fontWeight: '600',
-  },
-  td: {
-    padding: '10px 12px',
-    borderBottom: '1px solid #f0f0f0',
-    fontSize: '13px',
-    color: '#444',
-  },
-  deleteBtn: {
-    background: '#f44336',
-    color: '#fff',
-    border: 'none',
-    padding: '5px 12px',
-    borderRadius: '6px',
-    cursor: 'pointer',
-    fontSize: '12px',
-  },
-  form: {
-    display: 'grid',
-    gridTemplateColumns: '1fr 1fr',
-    gap: '16px',
-    marginBottom: '16px',
-  },
-  formGroup: { display: 'flex', flexDirection: 'column', gap: '6px' },
-  label: { fontSize: '13px', fontWeight: '600', color: '#555' },
-  input: {
-    padding: '10px 14px',
-    borderRadius: '8px',
-    border: '2px solid #e0e0e0',
-    fontSize: '14px',
-    outline: 'none',
-  },
-  select: {
-    padding: '10px 14px',
-    borderRadius: '8px',
-    border: '2px solid #e0e0e0',
-    fontSize: '14px',
-    outline: 'none',
-  },
-  submitBtn: {
-    background: '#c62828',
-    color: '#fff',
-    border: 'none',
-    padding: '12px 28px',
-    borderRadius: '10px',
-    fontSize: '14px',
-    fontWeight: '700',
-    cursor: 'pointer',
-    marginTop: '8px',
-  },
-  registerBtn: {
-    background: 'linear-gradient(135deg, #b71c1c, #c62828)',
-    color: '#fff',
-    border: 'none',
-    padding: '14px 28px',
-    borderRadius: '10px',
-    fontSize: '15px',
-    fontWeight: '700',
-    cursor: 'pointer',
-    marginTop: '8px',
-    width: '100%',
-  },
-  // Registration styles
-  regGrid: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '24px' },
-  formGroupReg: { marginBottom: '14px' },
-  video: { width: '100%', borderRadius: '10px', border: '3px solid #c62828', marginBottom: '12px', background: '#000' },
-  progressBar: { background: '#e0e0e0', borderRadius: '10px', height: '12px', width: '100%', marginBottom: '12px' },
-  progressFill: (pct) => ({ background: pct === 100 ? '#4caf50' : '#c62828', width: `${pct}%`, height: '100%', borderRadius: '10px', transition: 'width 0.3s' }),
-  btnRow: { display: 'flex', gap: '10px', flexWrap: 'wrap', marginBottom: '12px' },
-  camBtn: (color, disabled) => ({ padding: '10px 20px', borderRadius: '8px', border: 'none', background: disabled ? '#ccc' : color, color: '#fff', fontWeight: '700', cursor: disabled ? 'not-allowed' : 'pointer', fontSize: '13px', flex: 1 }),
-  statusBox: (type) => ({ padding: '10px 14px', borderRadius: '8px', fontSize: '13px', marginBottom: '12px', background: type === 'success' ? '#e8f5e9' : type === 'error' ? '#ffebee' : '#e3f2fd', color: type === 'success' ? '#2e7d32' : type === 'error' ? '#c62828' : '#1565c0' }),
-  success: {
-    background: '#e8f5e9',
-    color: '#2e7d32',
-    padding: '10px 16px',
-    borderRadius: '8px',
-    fontSize: '13px',
-    marginBottom: '16px',
-  },
-  error: {
-    background: '#ffebee',
-    color: '#c62828',
-    padding: '10px 16px',
-    borderRadius: '8px',
-    fontSize: '13px',
-    marginBottom: '16px',
-  },
+const NAV = [
+  { id: "dashboard", label: "Dashboard",        icon: Icons.home    },
+  { id: "students",  label: "Students",         icon: Icons.users   },
+  { id: "teachers",  label: "Teachers",         icon: Icons.book    },
+  { id: "classes",   label: "Classes",          icon: Icons.chart   },
+  { id: "register",  label: "Register Student", icon: Icons.camera  },
+  { id: "addteacher",label: "Add Teacher",      icon: Icons.plus    },
+  { id: "roaming",   label: "Roaming Alerts",   icon: Icons.alert   },
+  { id: "settings",  label: "Settings",         icon: Icons.settings},
+];
+
+const inputStyle = {
+  width: "100%", padding: "12px 16px", borderRadius: 12,
+  background: C.surfaceL, border: `1px solid ${C.border}`,
+  color: C.text, fontSize: 14, outline: "none",
+  transition: "border-color .2s, box-shadow .2s",
+};
+const labelStyle = { fontSize: 12, color: C.muted, marginBottom: 6, display: "block", fontWeight: 500 };
+const focusHandlers = {
+  onFocus: e => { e.target.style.borderColor = C.accent; e.target.style.boxShadow = `0 0 0 3px ${C.accent}12`; },
+  onBlur:  e => { e.target.style.borderColor = C.border; e.target.style.boxShadow = "none"; },
 };
 
-export default function AdminPanel() {
-  const navigate = useNavigate();
-  const user     = JSON.parse(localStorage.getItem('user') || '{}');
+// ── Defined OUTSIDE AdminPanel so re-renders never unmount it ─────────────────
+function Register({ fetchAll }) {
+  const [form, setForm] = useState({
+    full_name: "", enrollment_no: "", semester: "",
+    birth_date: "", gender: "Male", mobile_no: "",
+  });
+  const [step, setStep]             = useState("form");
+  const [photoCount, setPhotoCount] = useState(0);
+  const [capturing, setCapturing]   = useState(false);
+  const [training, setTraining]     = useState(false);
+  const [msg, setMsg]               = useState("");
+  const [err, setErr]               = useState("");
+  const videoRef  = useRef(null);
+  const streamRef = useRef(null);
+  const MAX_PHOTOS = 30;
 
-  const [activeTab, setActiveTab] = useState('dashboard');
-  const [stats,     setStats]     = useState({});
-  const [students,  setStudents]  = useState([]);
-  const [teachers,  setTeachers]  = useState([]);
-  const [alerts,    setAlerts]    = useState([]);
-  const [msg,       setMsg]       = useState({ type: '', text: '' });
+  const faceFolder = form.full_name.trim().toLowerCase().replace(/\s+/g, "_");
 
-  const [tForm, setTForm] = useState({ full_name: '', email: '', mobile_no: '', subject: '', password: '' });
-  const [cForm, setCForm] = useState({ subject: '', semester: '', teacher_id: '' });
-
-  // Registration state
-  const regVideoRef  = useRef(null);
-  const regStreamRef = useRef(null);
-  const intervalRef  = useRef(null);
-  const [regForm,     setRegForm]     = useState({ full_name: '', enrollment_no: '', semester: '', birth_date: '', gender: '', mobile_no: '' });
-  const [regCamActive,setRegCamActive]= useState(false);
-  const [capturing,   setCapturing]   = useState(false);
-  const [photoCount,  setPhotoCount]  = useState(0);
-  const [regStatus,   setRegStatus]   = useState({ type: 'info', text: 'Fill in student details and start the webcam.' });
-  const [registered,  setRegistered]  = useState(false);
-  const [training,    setTraining]    = useState(false);
-
-  useEffect(() => {
-    fetchAll();
-  }, []);
-
-  const fetchAll = async () => {
+  const startCamera = async () => {
     try {
-      const [statsRes, studRes, teachRes, alertRes] = await Promise.all([
-        axios.get(`${API}/stats`,          { withCredentials: true }),
-        axios.get(`${API}/students`,       { withCredentials: true }),
-        axios.get(`${API}/teachers`,       { withCredentials: true }),
-        axios.get(`${API}/alerts/roaming`, { withCredentials: true }),
-      ]);
-      setStats(statsRes.data);
-      setStudents(studRes.data);
-      setTeachers(teachRes.data);
-      setAlerts(alertRes.data);
-    } catch (err) { console.error(err); }
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480 } });
+      streamRef.current = stream;
+      if (videoRef.current) videoRef.current.srcObject = stream;
+    } catch { setErr("Camera access denied."); }
   };
 
-  const showMsg = (type, text) => {
-    setMsg({ type, text });
-    setTimeout(() => setMsg({ type: '', text: '' }), 3000);
+  const stopCamera = () => {
+    if (streamRef.current) { streamRef.current.getTracks().forEach(t => t.stop()); streamRef.current = null; }
   };
 
-  const handleDeleteStudent = async (id, name) => {
-    if (!window.confirm(`Delete student "${name}"?`)) return;
-    try {
-      await axios.delete(`${API}/students/${id}`, { withCredentials: true });
-      showMsg('success', `Student "${name}" deleted.`);
-      fetchAll();
-    } catch (err) { showMsg('error', 'Failed to delete student.'); }
+  const captureFrame = () => {
+    const video = videoRef.current;
+    if (!video) return null;
+    const canvas = document.createElement("canvas");
+    canvas.width = video.videoWidth; canvas.height = video.videoHeight;
+    canvas.getContext("2d").drawImage(video, 0, 0);
+    return canvas.toDataURL("image/jpeg");
   };
 
-  const handleDeleteTeacher = async (id, name) => {
-    if (!window.confirm(`Delete teacher "${name}"?`)) return;
-    try {
-      await axios.delete(`${API}/teachers/${id}`, { withCredentials: true });
-      showMsg('success', `Teacher "${name}" deleted.`);
-      fetchAll();
-    } catch (err) { showMsg('error', 'Failed to delete teacher.'); }
-  };
-
-  const handleAddTeacher = async () => {
-    if (!tForm.full_name || !tForm.email || !tForm.password) {
-      showMsg('error', 'Please fill all required fields.'); return;
-    }
-    try {
-      const res = await axios.post(`${API}/teachers`, tForm, { withCredentials: true });
-      if (res.data.success) {
-        showMsg('success', 'Teacher added successfully!');
-        setTForm({ full_name: '', email: '', mobile_no: '', subject: '', password: '' });
-        fetchAll();
-      }
-    } catch (err) { showMsg('error', 'Failed to add teacher.'); }
-  };
-
-  const handleAddClass = async () => {
-    if (!cForm.subject || !cForm.semester) {
-      showMsg('error', 'Please fill subject and semester.'); return;
-    }
-    try {
-      const res = await axios.post(`${API}/classes`, cForm, { withCredentials: true });
-      if (res.data.success) {
-        showMsg('success', 'Class added successfully!');
-        setCForm({ subject: '', semester: '', teacher_id: '' });
-      }
-    } catch (err) { showMsg('error', 'Failed to add class.'); }
-  };
-
-  // ── Registration functions ─────────────────────────────
-  const startRegCamera = async () => {
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ video: true });
-      regVideoRef.current.srcObject = stream;
-      regStreamRef.current = stream;
-      setRegCamActive(true);
-      setRegStatus({ type: 'info', text: 'Camera started! Click Auto or Manual Capture.' });
-    } catch (err) { setRegStatus({ type: 'error', text: 'Cannot access camera: ' + err.message }); }
-  };
-
-  const stopRegCamera = () => {
-    if (regStreamRef.current) { regStreamRef.current.getTracks().forEach(t => t.stop()); regStreamRef.current = null; }
-    if (intervalRef.current) { clearInterval(intervalRef.current); intervalRef.current = null; }
-    setRegCamActive(false); setCapturing(false);
-  };
-
-  const capturePhoto = async (num) => {
-    if (!regVideoRef.current) return false;
-    const canvas = document.createElement('canvas');
-    canvas.width  = regVideoRef.current.videoWidth;
-    canvas.height = regVideoRef.current.videoHeight;
-    canvas.getContext('2d').drawImage(regVideoRef.current, 0, 0);
-    const imageData = canvas.toDataURL('image/jpeg');
-    const faceName  = regForm.full_name.trim().split(' ')[0].toLowerCase();
-    try {
-      const res = await axios.post(`${API}/register/save-photo`, { image: imageData, face_folder: faceName, photo_num: num });
-      return res.data.success;
-    } catch { return false; }
-  };
-
-  const startAutoCapture = () => {
-    if (!regCamActive) { setRegStatus({ type: 'error', text: 'Start camera first!' }); return; }
-    if (photoCount >= TOTAL_PHOTOS) return;
-    setCapturing(true);
-    setRegStatus({ type: 'info', text: 'Auto capturing...' });
+  const handleAutoCapture = async () => {
+    setCapturing(true); setErr(""); setMsg("");
     let count = photoCount;
-    intervalRef.current = setInterval(async () => {
-      if (count >= TOTAL_PHOTOS) {
-        clearInterval(intervalRef.current); setCapturing(false);
-        setRegStatus({ type: 'success', text: `✅ ${TOTAL_PHOTOS} photos captured! Click Register Student.` }); return;
-      }
-      const ok = await capturePhoto(count + 1);
-      if (ok) { count += 1; setPhotoCount(count); setRegStatus({ type: 'info', text: `Capturing... ${count}/${TOTAL_PHOTOS}` }); }
-    }, 500);
-  };
-
-  const stopAutoCapture = () => { if (intervalRef.current) clearInterval(intervalRef.current); setCapturing(false); setRegStatus({ type: 'info', text: `Paused at ${photoCount} photos.` }); };
-
-  const manualCapture = async () => {
-    if (!regCamActive) { setRegStatus({ type: 'error', text: 'Start camera first!' }); return; }
-    const ok = await capturePhoto(photoCount + 1);
-    if (ok) { setPhotoCount(p => p + 1); setRegStatus({ type: 'info', text: `📸 Photo ${photoCount + 1}/${TOTAL_PHOTOS} captured!` }); }
-    else setRegStatus({ type: 'error', text: 'No face detected! Try again.' });
+    for (let i = count + 1; i <= MAX_PHOTOS; i++) {
+      const image = captureFrame();
+      if (!image) { setErr("Camera not ready."); break; }
+      try {
+        const res = await axios.post(`${API}/api/register/save-photo`, { image, face_folder: faceFolder, photo_num: i });
+        if (res.data.success) { count = i; setPhotoCount(i); setMsg(`Captured ${i}/${MAX_PHOTOS}`); }
+        else { setMsg(`Photo ${i}: ${res.data.message || "No face detected"} - retrying...`); i--; }
+      } catch (e) { setErr(`Error at photo ${i}: ${e.message}`); break; }
+      await new Promise(r => setTimeout(r, 300));
+    }
+    setCapturing(false);
+    if (count >= MAX_PHOTOS) setMsg(`All ${MAX_PHOTOS} photos captured!`);
   };
 
   const handleRegister = async () => {
-    if (!regForm.full_name || !regForm.enrollment_no || !regForm.semester || !regForm.birth_date || !regForm.gender || !regForm.mobile_no) {
-      setRegStatus({ type: 'error', text: 'Please fill all student details.' }); return;
-    }
-    if (photoCount < 10) { setRegStatus({ type: 'error', text: `Need at least 10 photos. Have ${photoCount}.` }); return; }
-    const faceName = regForm.full_name.trim().split(' ')[0].toLowerCase();
+    setErr("");
     try {
-      const res = await axios.post(`${API}/students`, { ...regForm, face_folder: faceName });
-      if (!res.data.success) { setRegStatus({ type: 'error', text: res.data.message || 'Failed.' }); return; }
-      setRegistered(true); setTraining(true);
-      setRegStatus({ type: 'info', text: '🔄 Training face model... please wait.' });
-      stopRegCamera();
-      const trainRes = await axios.post(`${API}/register/train`);
-      if (trainRes.data.success) {
-        setRegStatus({ type: 'success', text: '✅ Student registered successfully!' });
-        setRegForm({ full_name: '', enrollment_no: '', semester: '', birth_date: '', gender: '', mobile_no: '' });
-        setPhotoCount(0); setRegistered(false); fetchAll();
-      } else { setRegStatus({ type: 'error', text: 'Training failed.' }); }
-    } catch (err) { setRegStatus({ type: 'error', text: 'Registration failed: ' + err.message }); }
-    setTraining(false);
+      const res = await axios.post(`${API}/api/students`, { ...form, face_folder: faceFolder });
+      if (!res.data.success) { setErr(res.data.message || "Registration failed."); return; }
+    } catch (e) { setErr(e.response?.data?.message || "Failed to save student."); return; }
+    setTraining(true);
+    setMsg("Training face model... this may take a minute.");
+    try {
+      await axios.post(`${API}/api/register/train`);
+      setMsg("Student registered and model trained successfully!");
+      setStep("done");
+      stopCamera();
+      fetchAll?.();
+    } catch (e) { setErr("Training failed: " + e.message); }
+    finally { setTraining(false); }
   };
 
-  const tabs = [
-    { key: 'dashboard',  label: '📊 Dashboard' },
-    { key: 'students',   label: '🎓 Students' },
-    { key: 'teachers',   label: '👨‍🏫 Teachers' },
-    { key: 'addteacher', label: '➕ Add Teacher' },
-    { key: 'addclass',   label: '➕ Add Class' },
-    { key: 'alerts',     label: `🚨 Alerts (${alerts.length})` },
-    { key: 'register',   label: '📷 Register Student' },
-  ];
+  useEffect(() => { return () => stopCamera(); }, []);
 
-  return (
-    <div style={styles.container}>
-      <div style={styles.navbar}>
-        <div style={styles.navTitle}>⚙️ Admin Panel</div>
-        <div style={styles.navUser}>👤 {user.name}</div>
-        <button style={styles.logoutBtn} onClick={() => { localStorage.removeItem('user'); navigate('/login'); }}>
-          Logout
+  if (step === "done") return (
+    <Card delay={.1}>
+      <div style={{ textAlign: "center", padding: "40px 20px" }}>
+        <div style={{ color: C.accent, marginBottom: 16, transform: "scale(2)" }}>{Icons.check}</div>
+        <div style={{ fontFamily: fonts.heading, fontSize: 20, fontWeight: 700, marginBottom: 8 }}>Registration Complete!</div>
+        <div style={{ color: C.muted, marginBottom: 24 }}>{form.full_name} has been registered successfully.</div>
+        <button onClick={() => { setStep("form"); setForm({ full_name:"", enrollment_no:"", semester:"", birth_date:"", gender:"Male", mobile_no:"" }); setPhotoCount(0); setMsg(""); }}
+          style={{ padding: "10px 24px", borderRadius: 12, border: "none", cursor: "pointer",
+            background: `linear-gradient(135deg, ${C.accent}, ${C.accentDim})`, color: C.bg, fontSize: 13, fontWeight: 600 }}>
+          Register Another
         </button>
       </div>
+    </Card>
+  );
 
-      <div style={styles.content}>
-        {/* Stats */}
-        <div style={styles.statsGrid}>
-          <div style={styles.statCard('#b71c1c')}>
-            <div style={styles.statValue('#b71c1c')}>{stats.total_students || 0}</div>
-            <div style={styles.statLabel}>Total Students</div>
-          </div>
-          <div style={styles.statCard('#1565c0')}>
-            <div style={styles.statValue('#1565c0')}>{stats.total_teachers || 0}</div>
-            <div style={styles.statLabel}>Total Teachers</div>
-          </div>
-          <div style={styles.statCard('#2e7d32')}>
-            <div style={styles.statValue('#2e7d32')}>{stats.today_present || 0}</div>
-            <div style={styles.statLabel}>Present Today</div>
-          </div>
-          <div style={styles.statCard('#f57f17')}>
-            <div style={styles.statValue('#f57f17')}>{stats.today_alerts || 0}</div>
-            <div style={styles.statLabel}>Today's Alerts</div>
-          </div>
+  if (step === "capture") return (
+    <Card delay={.1}>
+      <div style={{ fontFamily: fonts.heading, fontSize: 17, fontWeight: 600, marginBottom: 4 }}>Capture Face Photos</div>
+      <div style={{ fontSize: 13, color: C.muted, marginBottom: 20 }}>
+        For: <strong style={{ color: C.text }}>{form.full_name}</strong> — need {MAX_PHOTOS} photos
+      </div>
+      <div style={{ width: "100%", maxWidth: 500, aspectRatio: "4/3", borderRadius: 16,
+        background: C.surfaceL, overflow: "hidden", position: "relative",
+        border: `1px solid ${C.border}`, margin: "0 auto 20px" }}>
+        <video ref={videoRef} autoPlay playsInline muted style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+        <div style={{ position: "absolute", bottom: 12, left: 12, right: 12,
+          display: "flex", justifyContent: "space-between", alignItems: "center",
+          padding: "8px 14px", borderRadius: 10, background: "rgba(0,0,0,.7)", fontSize: 12, color: C.accent }}>
+          <span>{photoCount}/{MAX_PHOTOS} photos</span>
+          <ProgressBar value={(photoCount / MAX_PHOTOS) * 100} color={C.accent} style={{ width: 120 }} />
         </div>
+      </div>
+      {msg && <div style={{ padding: "10px 14px", borderRadius: 10, background: `${C.accent}08`, color: C.accent, fontSize: 13, marginBottom: 12, border: `1px solid ${C.accent}14` }}>{msg}</div>}
+      {err && <div style={{ padding: "10px 14px", borderRadius: 10, background: C.dangerBg, color: C.danger, fontSize: 13, marginBottom: 12, border: `1px solid ${C.danger}14` }}>{err}</div>}
+      <div style={{ display: "flex", gap: 12 }}>
+        <button onClick={startCamera} style={{ padding: "10px 20px", borderRadius: 12, border: `1px solid ${C.blue}28`,
+          background: `${C.blue}0A`, color: C.blue, fontSize: 13, fontWeight: 600, cursor: "pointer" }}>Start Camera</button>
+        <button onClick={handleAutoCapture} disabled={capturing} style={{ padding: "10px 20px", borderRadius: 12, border: "none",
+          cursor: capturing ? "not-allowed" : "pointer",
+          background: capturing ? C.dim : `linear-gradient(135deg, ${C.accent}, ${C.accentDim})`,
+          color: capturing ? C.muted : C.bg, fontSize: 13, fontWeight: 600 }}>
+          {capturing ? `Capturing... (${photoCount}/${MAX_PHOTOS})` : "Auto Capture 30 Photos"}
+        </button>
+        {photoCount >= 10 && (
+          <button onClick={handleRegister} disabled={training} style={{ padding: "10px 20px", borderRadius: 12, border: "none",
+            cursor: training ? "not-allowed" : "pointer",
+            background: training ? C.dim : `linear-gradient(135deg, ${C.warn}, ${C.warn}CC)`,
+            color: training ? C.muted : C.bg, fontSize: 13, fontWeight: 600 }}>
+            {training ? "Training model..." : "Register Student"}
+          </button>
+        )}
+      </div>
+      <button onClick={() => { stopCamera(); setStep("form"); }} style={{ marginTop: 16, padding: "8px 16px",
+        borderRadius: 10, border: "none", background: "transparent", color: C.dim, fontSize: 13, cursor: "pointer" }}>
+        Back to form
+      </button>
+    </Card>
+  );
 
-        {/* Tabs */}
-        <div style={styles.tabBar}>
-          {tabs.map(t => (
-            <button key={t.key} style={styles.tab(activeTab === t.key)}
-              onClick={() => { setActiveTab(t.key); setMsg({ type: '', text: '' }); }}>
-              {t.label}
-            </button>
+  return (
+    <Card delay={.1}>
+      <div style={{ fontFamily: fonts.heading, fontSize: 17, fontWeight: 600, marginBottom: 6 }}>Register New Student</div>
+      <div style={{ fontSize: 13, color: C.muted, marginBottom: 24 }}>Fill in details, then capture face photos.</div>
+      {err && <div style={{ padding: "10px 14px", borderRadius: 10, background: C.dangerBg, color: C.danger, fontSize: 13, marginBottom: 16, border: `1px solid ${C.danger}14` }}>{err}</div>}
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16, marginBottom: 16 }}>
+        <div>
+          <label style={labelStyle}>Full Name *</label>
+          <input style={inputStyle} placeholder="John Doe" value={form.full_name}
+            onChange={e => setForm({...form, full_name: e.target.value})} {...focusHandlers} />
+        </div>
+        <div>
+          <label style={labelStyle}>Enrollment No *</label>
+          <input style={inputStyle} placeholder="EN2024001" value={form.enrollment_no}
+            onChange={e => setForm({...form, enrollment_no: e.target.value})} {...focusHandlers} />
+        </div>
+        <div>
+          <label style={labelStyle}>Semester *</label>
+          <select style={inputStyle} value={form.semester} onChange={e => setForm({...form, semester: e.target.value})}>
+            <option value="">Select</option>
+            {[1,2,3,4,5,6,7,8].map(s => <option key={s} value={s}>Semester {s}</option>)}
+          </select>
+        </div>
+        <div>
+          <label style={labelStyle}>Date of Birth *</label>
+          <input type="date" style={inputStyle} value={form.birth_date}
+            onChange={e => setForm({...form, birth_date: e.target.value})} {...focusHandlers} />
+        </div>
+        <div>
+          <label style={labelStyle}>Gender *</label>
+          <select style={inputStyle} value={form.gender} onChange={e => setForm({...form, gender: e.target.value})}>
+            <option value="Male">Male</option>
+            <option value="Female">Female</option>
+            <option value="Other">Other</option>
+          </select>
+        </div>
+        <div>
+          <label style={labelStyle}>Mobile No *</label>
+          <input style={inputStyle} placeholder="+91 98765 43210" value={form.mobile_no}
+            onChange={e => setForm({...form, mobile_no: e.target.value})} {...focusHandlers} />
+        </div>
+      </div>
+      <button onClick={() => {
+        setErr("");
+        if (!form.full_name || !form.enrollment_no || !form.semester || !form.birth_date || !form.mobile_no) {
+          setErr("Please fill all required fields."); return;
+        }
+        setStep("capture");
+      }} style={{ padding: "12px 28px", borderRadius: 12, border: "none", cursor: "pointer",
+        background: `linear-gradient(135deg, ${C.accent}, ${C.accentDim})`,
+        color: C.bg, fontSize: 14, fontWeight: 700, boxShadow: `0 4px 16px ${C.accent}30` }}>
+        Next: Capture Face Photos
+      </button>
+    </Card>
+  );
+}
+
+// ── Main component ────────────────────────────────────────────────────────────
+export default function AdminPanel({ onLogout }) {
+  const [tab, setTab]                     = useState("dashboard");
+  const [students, setStudents]           = useState([]);
+  const [teachers, setTeachers]           = useState([]);
+  const [classes, setClasses]             = useState([]);
+  const [roamingAlerts, setRoamingAlerts] = useState([]);
+  const [stats, setStats]                 = useState({});
+
+  const fetchAll = useCallback(() => {
+    Promise.all([
+      axios.get(`${API}/api/students`),
+      axios.get(`${API}/api/teachers`),
+      axios.get(`${API}/api/classes`),
+      axios.get(`${API}/api/alerts/roaming`),
+      axios.get(`${API}/api/stats`),
+    ])
+      .then(([stuRes, tchRes, clsRes, roamRes, statsRes]) => {
+        setStudents(stuRes.data || []);
+        setTeachers(tchRes.data || []);
+        setClasses(clsRes.data || []);
+        setRoamingAlerts(roamRes.data || []);
+        setStats(statsRes.data || {});
+      })
+      .catch(err => console.error("Admin fetch error:", err));
+  }, []);
+
+  useEffect(() => { fetchAll(); }, [fetchAll]);
+
+  const navItems = NAV.map(n => n.id === "roaming" && roamingAlerts.length > 0 ? { ...n, badge: roamingAlerts.length } : n);
+
+  const thStyle = {
+    padding: "12px 14px", textAlign: "left", color: C.dim, fontWeight: 500,
+    fontSize: 11, letterSpacing: ".06em", textTransform: "uppercase",
+    borderBottom: `1px solid ${C.border}`, background: `${C.surfaceL}55`,
+  };
+
+  const Dashboard = () => (
+    <>
+      <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 24, gap: 10 }}>
+        <button onClick={() => setTab("register")} style={{
+          display: "flex", alignItems: "center", gap: 8, padding: "11px 24px", borderRadius: 12,
+          border: "none", cursor: "pointer",
+          background: `linear-gradient(135deg, ${C.accent}, ${C.accentDim})`,
+          color: C.bg, fontSize: 13, fontWeight: 700, boxShadow: `0 4px 16px ${C.accent}30`,
+        }}>{Icons.plus} Register Student</button>
+        <button onClick={() => setTab("addteacher")} style={{
+          display: "flex", alignItems: "center", gap: 8, padding: "11px 24px", borderRadius: 12,
+          border: `1px solid ${C.blue}28`, cursor: "pointer",
+          background: `${C.blue}0A`, color: C.blue, fontSize: 13, fontWeight: 600,
+        }}>{Icons.plus} Add Teacher</button>
+      </div>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(190px,1fr))", gap: 16, marginBottom: 28 }}>
+        <StatCard icon={Icons.users}  label="Students"      value={stats.total_students || 0} color={C.accent} delay={.05} />
+        <StatCard icon={Icons.book}   label="Teachers"      value={stats.total_teachers || 0} color={C.blue}   delay={.1}  />
+        <StatCard icon={Icons.check}  label="Present Today" value={stats.today_present || 0}  color={C.accent} delay={.15} />
+        <StatCard icon={Icons.alert}  label="Roaming Today" value={stats.today_alerts || 0}   color={C.danger} delay={.2}  />
+      </div>
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 20 }}>
+        <Card delay={.25}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 18 }}>
+            <div style={{ fontFamily: fonts.heading, fontSize: 17, fontWeight: 600 }}>Roaming Log</div><LiveDot />
+          </div>
+          {roamingAlerts.slice(0, 5).map((a, i) => (
+            <div key={i} style={{ display: "flex", alignItems: "center", gap: 12, padding: "10px 0",
+              borderBottom: i < Math.min(roamingAlerts.length, 5) - 1 ? `1px solid ${C.border}` : "none" }}>
+              <div style={{ width: 10, height: 10, borderRadius: "50%", background: i < 2 ? C.danger : C.warn,
+                animation: i < 2 ? "pulse 1.5s infinite" : "none", flexShrink: 0 }} />
+              <div style={{ flex: 1 }}>
+                <div style={{ fontSize: 13, fontWeight: 500 }}>{a.student_name || a.full_name || "Student"}</div>
+                <div style={{ fontSize: 11, color: C.dim }}>{a.location || ""} {a.detected_at ? new Date(a.detected_at).toLocaleTimeString() : ""}</div>
+              </div>
+              <Badge text={i < 2 ? "New" : "Seen"} color={i < 2 ? C.danger : C.dim} />
+            </div>
           ))}
+          {roamingAlerts.length === 0 && <div style={{ color: C.muted, padding: "10px 0" }}>No alerts today.</div>}
+        </Card>
+        <Card delay={.3}>
+          <div style={{ fontFamily: fonts.heading, fontSize: 17, fontWeight: 600, marginBottom: 18 }}>Recent Students</div>
+          {students.slice(-5).reverse().map((s, i) => (
+            <div key={i} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "12px 0",
+              borderBottom: i < 4 ? `1px solid ${C.border}` : "none" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+                <Avatar name={s.full_name} color={C.accent} size={36} />
+                <div>
+                  <div style={{ fontSize: 14, fontWeight: 500 }}>{s.full_name}</div>
+                  <div style={{ fontSize: 12, color: C.dim }}>{s.enrollment_no} / Sem {s.semester}</div>
+                </div>
+              </div>
+            </div>
+          ))}
+        </Card>
+      </div>
+    </>
+  );
+
+  const AddTeacher = () => {
+    const [tForm, setTForm] = useState({ full_name: "", email: "", mobile_no: "", subject: "", password: "" });
+    const [tMsg, setTMsg]   = useState("");
+    const [tErr, setTErr]   = useState("");
+    const [tLoading, setTLoading] = useState(false);
+
+    const handleAddTeacher = async () => {
+      setTErr(""); setTMsg("");
+      if (!tForm.full_name || !tForm.email || !tForm.password) { setTErr("Name, email and password are required."); return; }
+      setTLoading(true);
+      try {
+        const res = await axios.post(`${API}/api/teachers`, tForm);
+        if (res.data.success) {
+          setTMsg("Teacher added successfully!");
+          setTForm({ full_name: "", email: "", mobile_no: "", subject: "", password: "" });
+          fetchAll();
+        } else { setTErr(res.data.message || "Failed to add teacher."); }
+      } catch (e) { setTErr(e.response?.data?.message || "Error adding teacher."); }
+      finally { setTLoading(false); }
+    };
+
+    return (
+      <Card delay={.1}>
+        <div style={{ fontFamily: fonts.heading, fontSize: 17, fontWeight: 600, marginBottom: 6 }}>Add New Teacher</div>
+        <div style={{ fontSize: 13, color: C.muted, marginBottom: 24 }}>Teacher can login with their email and password.</div>
+        {tMsg && <div style={{ padding: "10px 14px", borderRadius: 10, background: `${C.accent}08`, color: C.accent, fontSize: 13, marginBottom: 16, border: `1px solid ${C.accent}14` }}>{tMsg}</div>}
+        {tErr && <div style={{ padding: "10px 14px", borderRadius: 10, background: C.dangerBg, color: C.danger, fontSize: 13, marginBottom: 16, border: `1px solid ${C.danger}14` }}>{tErr}</div>}
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16, marginBottom: 16 }}>
+          <div>
+            <label style={labelStyle}>Full Name *</label>
+            <input style={inputStyle} placeholder="Prof. Sharma" value={tForm.full_name}
+              onChange={e => setTForm({...tForm, full_name: e.target.value})} {...focusHandlers} />
+          </div>
+          <div>
+            <label style={labelStyle}>Email *</label>
+            <input type="email" style={inputStyle} placeholder="sharma@college.edu" value={tForm.email}
+              onChange={e => setTForm({...tForm, email: e.target.value})} {...focusHandlers} />
+          </div>
+          <div>
+            <label style={labelStyle}>Mobile No</label>
+            <input style={inputStyle} placeholder="+91 98765 43210" value={tForm.mobile_no}
+              onChange={e => setTForm({...tForm, mobile_no: e.target.value})} {...focusHandlers} />
+          </div>
+          <div>
+            <label style={labelStyle}>Subject</label>
+            <input style={inputStyle} placeholder="Data Structures" value={tForm.subject}
+              onChange={e => setTForm({...tForm, subject: e.target.value})} {...focusHandlers} />
+          </div>
+          <div style={{ gridColumn: "1 / -1" }}>
+            <label style={labelStyle}>Password *</label>
+            <input type="password" style={inputStyle} placeholder="Set a password" value={tForm.password}
+              onChange={e => setTForm({...tForm, password: e.target.value})} {...focusHandlers} />
+          </div>
         </div>
+        <button onClick={handleAddTeacher} disabled={tLoading} style={{
+          padding: "12px 28px", borderRadius: 12, border: "none",
+          cursor: tLoading ? "not-allowed" : "pointer",
+          background: tLoading ? C.dim : `linear-gradient(135deg, ${C.blue}, ${C.blue}CC)`,
+          color: tLoading ? C.muted : "#fff", fontSize: 14, fontWeight: 700,
+          boxShadow: `0 4px 16px ${C.blue}30`,
+        }}>{tLoading ? "Adding..." : "Add Teacher"}</button>
+      </Card>
+    );
+  };
 
-        {msg.text && <div style={msg.type === 'success' ? styles.success : styles.error}>{msg.text}</div>}
+  const StudentsPage = () => (
+    <Card delay={.1}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 18 }}>
+        <div style={{ fontFamily: fonts.heading, fontSize: 17, fontWeight: 600 }}>All Students ({students.length})</div>
+        <button onClick={() => setTab("register")} style={{
+          display: "flex", alignItems: "center", gap: 6, padding: "9px 18px", borderRadius: 10, border: "none", cursor: "pointer",
+          background: `linear-gradient(135deg, ${C.accent}, ${C.accentDim})`, color: C.bg, fontSize: 13, fontWeight: 600,
+        }}>{Icons.plus} Add</button>
+      </div>
+      <div style={{ overflowX: "auto" }}>
+        <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
+          <thead><tr>{["Name","Enrollment","Semester","Gender","Mobile"].map(h=><th key={h} style={thStyle}>{h}</th>)}</tr></thead>
+          <tbody>
+            {students.length === 0 ? <tr><td colSpan={5} style={{ padding: "24px 14px", color: C.muted, textAlign: "center" }}>No students.</td></tr>
+            : students.map((s, i) => (
+              <tr key={i} style={{ borderBottom: `1px solid ${C.border}` }}>
+                <td style={{ padding: "12px 14px" }}><div style={{ display: "flex", alignItems: "center", gap: 10 }}><Avatar name={s.full_name} size={30} />{s.full_name}</div></td>
+                <td style={{ padding: "12px 14px", fontFamily: fonts.mono, color: C.muted }}>{s.enrollment_no}</td>
+                <td style={{ padding: "12px 14px", color: C.muted }}>Sem {s.semester}</td>
+                <td style={{ padding: "12px 14px", color: C.muted }}>{s.gender || "--"}</td>
+                <td style={{ padding: "12px 14px", fontFamily: fonts.mono, color: C.muted }}>{s.mobile_no || "--"}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </Card>
+  );
 
-        {/* Register Student — Embedded */}
-        {activeTab === 'register' && (
-          <div style={styles.card}>
-            <div style={styles.cardTitle}>🎓 Register New Student</div>
-            <div style={styles.regGrid}>
-              {/* Left — Form */}
-              <div>
-                {[
-                  ['full_name',     'Full Name *',     'text'],
-                  ['enrollment_no', 'Enrollment No *', 'text'],
-                  ['birth_date',    'Birth Date *',    'date'],
-                  ['mobile_no',     'Mobile No *',     'text'],
-                ].map(([key, label, type]) => (
-                  <div key={key} style={styles.formGroupReg}>
-                    <label style={styles.label}>{label}</label>
-                    <input style={styles.input} type={type} value={regForm[key]}
-                      onChange={e => setRegForm({ ...regForm, [key]: e.target.value })}
-                      placeholder={label} disabled={registered} />
-                  </div>
-                ))}
-                <div style={styles.formGroupReg}>
-                  <label style={styles.label}>Semester *</label>
-                  <select style={styles.select} value={regForm.semester}
-                    onChange={e => setRegForm({ ...regForm, semester: e.target.value })} disabled={registered}>
-                    <option value="">Select Semester</option>
-                    {[1,2,3,4,5,6,7,8].map(s => <option key={s} value={s}>Semester {s}</option>)}
-                  </select>
-                </div>
-                <div style={styles.formGroupReg}>
-                  <label style={styles.label}>Gender *</label>
-                  <select style={styles.select} value={regForm.gender}
-                    onChange={e => setRegForm({ ...regForm, gender: e.target.value })} disabled={registered}>
-                    <option value="">Select Gender</option>
-                    <option value="Male">Male</option>
-                    <option value="Female">Female</option>
-                    <option value="Other">Other</option>
-                  </select>
-                </div>
-                <button style={styles.submitBtn} onClick={handleRegister} disabled={training}>
-                  {training ? '🔄 Training Model...' : '✅ Register Student'}
-                </button>
-              </div>
-              {/* Right — Camera */}
-              <div>
-                <div style={styles.statusBox(regStatus.type)}>{regStatus.text}</div>
-                <video ref={regVideoRef} autoPlay playsInline style={styles.video} />
-                <div style={{ textAlign: 'center', fontSize: '14px', fontWeight: '700', color: '#555', marginBottom: '8px' }}>
-                  Photos: {photoCount} / {TOTAL_PHOTOS}
-                </div>
-                <div style={styles.progressBar}><div style={styles.progressFill(Math.round((photoCount / TOTAL_PHOTOS) * 100))} /></div>
-                <div style={styles.btnRow}>
-                  {!regCamActive
-                    ? <button style={styles.camBtn('#1565c0', false)} onClick={startRegCamera}>▶ Start Camera</button>
-                    : <button style={styles.camBtn('#555', false)} onClick={stopRegCamera}>⏹ Stop Camera</button>}
-                </div>
-                <div style={styles.btnRow}>
-                  {!capturing
-                    ? <button style={styles.camBtn('#c62828', !regCamActive || photoCount >= TOTAL_PHOTOS)} onClick={startAutoCapture} disabled={!regCamActive || photoCount >= TOTAL_PHOTOS}>🤖 Auto Capture</button>
-                    : <button style={styles.camBtn('#f57f17', false)} onClick={stopAutoCapture}>⏸ Pause</button>}
-                  <button style={styles.camBtn('#2e7d32', !regCamActive || capturing || photoCount >= TOTAL_PHOTOS)} onClick={manualCapture} disabled={!regCamActive || capturing || photoCount >= TOTAL_PHOTOS}>📸 Manual</button>
-                </div>
-                {photoCount > 0 && <div style={{ fontSize: '12px', color: '#888', textAlign: 'center' }}>💡 Move head slightly for better accuracy</div>}
-              </div>
-            </div>
+  const TeachersPage = () => (
+    <Card delay={.1}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 18 }}>
+        <div style={{ fontFamily: fonts.heading, fontSize: 17, fontWeight: 600 }}>All Teachers ({teachers.length})</div>
+        <button onClick={() => setTab("addteacher")} style={{
+          display: "flex", alignItems: "center", gap: 6, padding: "9px 18px", borderRadius: 10, border: "none", cursor: "pointer",
+          background: `linear-gradient(135deg, ${C.blue}, ${C.blue}CC)`, color: "#fff", fontSize: 13, fontWeight: 600,
+        }}>{Icons.plus} Add</button>
+      </div>
+      <div style={{ overflowX: "auto" }}>
+        <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
+          <thead><tr>{["Name","Email","Subject","Mobile"].map(h=><th key={h} style={thStyle}>{h}</th>)}</tr></thead>
+          <tbody>
+            {teachers.length === 0 ? <tr><td colSpan={4} style={{ padding: "24px 14px", color: C.muted, textAlign: "center" }}>No teachers.</td></tr>
+            : teachers.map((t, i) => (
+              <tr key={i} style={{ borderBottom: `1px solid ${C.border}` }}>
+                <td style={{ padding: "12px 14px" }}><div style={{ display: "flex", alignItems: "center", gap: 10 }}><Avatar name={t.full_name} color={C.blue} size={30} />{t.full_name}</div></td>
+                <td style={{ padding: "12px 14px", color: C.muted }}>{t.email}</td>
+                <td style={{ padding: "12px 14px" }}>{t.subject || "--"}</td>
+                <td style={{ padding: "12px 14px", fontFamily: fonts.mono, color: C.muted }}>{t.mobile_no || "--"}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </Card>
+  );
+
+  const ClassesPage = () => (
+    <Card delay={.1}>
+      <div style={{ fontFamily: fonts.heading, fontSize: 17, fontWeight: 600, marginBottom: 18 }}>All Classes ({classes.length})</div>
+      <div style={{ overflowX: "auto" }}>
+        <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
+          <thead><tr>{["Subject","Semester","Teacher"].map(h=><th key={h} style={thStyle}>{h}</th>)}</tr></thead>
+          <tbody>
+            {classes.length === 0 ? <tr><td colSpan={3} style={{ padding: "24px 14px", color: C.muted, textAlign: "center" }}>No classes.</td></tr>
+            : classes.map((c, i) => (
+              <tr key={i} style={{ borderBottom: `1px solid ${C.border}` }}>
+                <td style={{ padding: "12px 14px", fontWeight: 500 }}>{c.subject}</td>
+                <td style={{ padding: "12px 14px", color: C.muted }}>Sem {c.semester}</td>
+                <td style={{ padding: "12px 14px", color: C.muted }}>{c.teacher_name || "--"}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </Card>
+  );
+
+  const Roaming = () => (
+    <Card delay={.1}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 18 }}>
+        <div style={{ fontFamily: fonts.heading, fontSize: 17, fontWeight: 600 }}>Roaming Detection Log</div><LiveDot />
+      </div>
+      {roamingAlerts.length === 0 ? <div style={{ color: C.muted, padding: "20px 0" }}>No alerts.</div>
+      : roamingAlerts.map((a, i) => (
+        <div key={i} style={{ display: "flex", alignItems: "center", gap: 14, padding: "12px 0",
+          borderBottom: i < roamingAlerts.length - 1 ? `1px solid ${C.border}` : "none" }}>
+          <div style={{ width: 10, height: 10, borderRadius: "50%", background: i < 3 ? C.danger : C.warn,
+            animation: i < 3 ? "pulse 1.5s infinite" : "none", flexShrink: 0 }} />
+          <div style={{ flex: 1 }}>
+            <div style={{ fontSize: 14, fontWeight: 500 }}>{a.student_name || a.full_name || "Student"}</div>
+            <div style={{ fontSize: 12, color: C.dim }}>{a.location || ""} {a.detected_at ? new Date(a.detected_at).toLocaleTimeString() : ""}</div>
           </div>
-        )}
+          <Badge text={i < 3 ? "New" : "Seen"} color={i < 3 ? C.danger : C.dim} />
+        </div>
+      ))}
+    </Card>
+  );
 
-        {/* Dashboard */}
-        {activeTab === 'dashboard' && (
-          <div style={styles.card}>
-            <div style={styles.cardTitle}>📊 System Overview</div>
-            <table style={styles.table}>
-              <tbody>
-                {[
-                  ['Total Students', stats.total_students || 0],
-                  ['Total Teachers', stats.total_teachers || 0],
-                  ['Present Today',  stats.today_present  || 0],
-                  ["Today's Alerts", stats.today_alerts   || 0],
-                ].map(([label, value]) => (
-                  <tr key={label}>
-                    <td style={{ ...styles.td, fontWeight: '600', color: '#b71c1c', width: '200px' }}>{label}</td>
-                    <td style={styles.td}>{value}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
+  const Settings = () => (
+    <Card delay={.1}>
+      <div style={{ fontFamily: fonts.heading, fontSize: 17, fontWeight: 600, marginBottom: 18 }}>System Settings</div>
+      <div style={{ padding: 40, borderRadius: 14, border: `2px dashed ${C.border}`, textAlign: "center", color: C.dim }}>
+        <div style={{ opacity: .25, transform: "scale(2)", marginBottom: 16 }}>{Icons.settings}</div>
+        <div style={{ fontSize: 14, marginTop: 16 }}>Settings panel — add your config here</div>
+      </div>
+    </Card>
+  );
 
-        {/* Students */}
-        {activeTab === 'students' && (
-          <div style={styles.card}>
-            <div style={styles.cardTitle}>🎓 All Students</div>
-            <table style={styles.table}>
-              <thead>
-                <tr>
-                  <th style={styles.th}>Name</th>
-                  <th style={styles.th}>Enrollment No</th>
-                  <th style={styles.th}>Semester</th>
-                  <th style={styles.th}>Gender</th>
-                  <th style={styles.th}>Mobile</th>
-                  <th style={styles.th}>Action</th>
-                </tr>
-              </thead>
-              <tbody>
-                {students.map((s, i) => (
-                  <tr key={i}>
-                    <td style={styles.td}>{s.full_name}</td>
-                    <td style={styles.td}>{s.enrollment_no}</td>
-                    <td style={styles.td}>{s.semester}</td>
-                    <td style={styles.td}>{s.gender}</td>
-                    <td style={styles.td}>{s.mobile_no}</td>
-                    <td style={styles.td}>
-                      <button style={styles.deleteBtn} onClick={() => handleDeleteStudent(s.id, s.full_name)}>
-                        🗑 Delete
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
+  // Pass fetchAll so Register can refresh the student list after registering
+  const RegisterPage = () => <Register fetchAll={fetchAll} />;
 
-        {/* Teachers */}
-        {activeTab === 'teachers' && (
-          <div style={styles.card}>
-            <div style={styles.cardTitle}>👨‍🏫 All Teachers</div>
-            <table style={styles.table}>
-              <thead>
-                <tr>
-                  <th style={styles.th}>Name</th>
-                  <th style={styles.th}>Email</th>
-                  <th style={styles.th}>Subject</th>
-                  <th style={styles.th}>Mobile</th>
-                  <th style={styles.th}>Action</th>
-                </tr>
-              </thead>
-              <tbody>
-                {teachers.map((t, i) => (
-                  <tr key={i}>
-                    <td style={styles.td}>{t.full_name}</td>
-                    <td style={styles.td}>{t.email}</td>
-                    <td style={styles.td}>{t.subject}</td>
-                    <td style={styles.td}>{t.mobile_no}</td>
-                    <td style={styles.td}>
-                      <button style={styles.deleteBtn} onClick={() => handleDeleteTeacher(t.id, t.full_name)}>
-                        🗑 Delete
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
+  const pages = {
+    dashboard: Dashboard, students: StudentsPage, teachers: TeachersPage,
+    classes: ClassesPage, register: RegisterPage, addteacher: AddTeacher,
+    roaming: Roaming, settings: Settings,
+  };
+  const Page = pages[tab] || Dashboard;
 
-        {/* Add Teacher */}
-        {activeTab === 'addteacher' && (
-          <div style={styles.card}>
-            <div style={styles.cardTitle}>➕ Add New Teacher</div>
-            <div style={styles.form}>
-              {[
-                ['full_name', 'Full Name *',  'text',     tForm, setTForm],
-                ['email',     'Email *',      'email',    tForm, setTForm],
-                ['mobile_no', 'Mobile No',    'text',     tForm, setTForm],
-                ['subject',   'Subject',      'text',     tForm, setTForm],
-                ['password',  'Password *',   'password', tForm, setTForm],
-              ].map(([key, label, type, form, setForm]) => (
-                <div key={key} style={styles.formGroup}>
-                  <label style={styles.label}>{label}</label>
-                  <input
-                    style={styles.input}
-                    type={type}
-                    value={form[key]}
-                    onChange={e => setForm({ ...form, [key]: e.target.value })}
-                    placeholder={label}
-                  />
-                </div>
-              ))}
-            </div>
-            <button style={styles.submitBtn} onClick={handleAddTeacher}>Add Teacher</button>
+  return (
+    <div style={{ display: "flex", minHeight: "100vh", background: C.bg }}>
+      <Sidebar items={navItems} active={tab} onSelect={setTab} role="admin" onLogout={onLogout} />
+      <div style={{ flex: 1, padding: "32px 36px", overflowY: "auto", maxHeight: "100vh",
+        background: `radial-gradient(ellipse at 50% 0%, ${C.surfaceL}30 0%, transparent 55%)` }}>
+        <div className="anim" style={{ marginBottom: 28 }}>
+          <div style={{ fontSize: 13, color: C.muted, marginBottom: 4 }}>Administration</div>
+          <div style={{ fontFamily: fonts.heading, fontSize: 28, fontWeight: 700 }}>Control Panel</div>
+          <div style={{ fontSize: 13, color: C.dim, marginTop: 4 }}>
+            {stats.total_students || 0} students / {stats.total_teachers || 0} teachers / {classes.length} classes
           </div>
-        )}
-
-        {/* Add Class */}
-        {activeTab === 'addclass' && (
-          <div style={styles.card}>
-            <div style={styles.cardTitle}>➕ Add New Class</div>
-            <div style={styles.form}>
-              <div style={styles.formGroup}>
-                <label style={styles.label}>Subject *</label>
-                <input style={styles.input} value={cForm.subject}
-                  onChange={e => setCForm({ ...cForm, subject: e.target.value })}
-                  placeholder="e.g. Data Structures" />
-              </div>
-              <div style={styles.formGroup}>
-                <label style={styles.label}>Semester *</label>
-                <select style={styles.select} value={cForm.semester}
-                  onChange={e => setCForm({ ...cForm, semester: e.target.value })}>
-                  <option value="">Select Semester</option>
-                  {[1,2,3,4,5,6,7,8].map(s => <option key={s} value={s}>Semester {s}</option>)}
-                </select>
-              </div>
-              <div style={styles.formGroup}>
-                <label style={styles.label}>Assign Teacher</label>
-                <select style={styles.select} value={cForm.teacher_id}
-                  onChange={e => setCForm({ ...cForm, teacher_id: e.target.value })}>
-                  <option value="">-- Select Teacher --</option>
-                  {teachers.map(t => <option key={t.id} value={t.id}>{t.full_name} ({t.subject})</option>)}
-                </select>
-              </div>
-            </div>
-            <button style={styles.submitBtn} onClick={handleAddClass}>Add Class</button>
-          </div>
-        )}
-
-        {/* Alerts */}
-        {activeTab === 'alerts' && (
-          <div style={styles.card}>
-            <div style={styles.cardTitle}>🚨 All Roaming Alerts</div>
-            {alerts.length === 0 ? (
-              <div style={{ color: '#4caf50', textAlign: 'center', padding: '20px' }}>✅ No roaming alerts!</div>
-            ) : (
-              <table style={styles.table}>
-                <thead>
-                  <tr>
-                    <th style={styles.th}>Student</th>
-                    <th style={styles.th}>Enrollment No</th>
-                    <th style={styles.th}>Semester</th>
-                    <th style={styles.th}>Location</th>
-                    <th style={styles.th}>Detected At</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {alerts.map((a, i) => (
-                    <tr key={i}>
-                      <td style={styles.td}>{a.full_name}</td>
-                      <td style={styles.td}>{a.enrollment_no}</td>
-                      <td style={styles.td}>{a.semester}</td>
-                      <td style={styles.td}>📍 {a.location}</td>
-                      <td style={styles.td}>{new Date(a.detected_at).toLocaleString()}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
-          </div>
-        )}
+        </div>
+        <Page />
       </div>
     </div>
   );

@@ -148,15 +148,24 @@ def add_class(subject, semester, teacher_id):
     conn.close()
     return class_id
 
-def get_all_classes():
+def get_all_classes(teacher_id=None):
     conn = get_connection()
     cur = conn.cursor(cursor_factory=RealDictCursor)
-    cur.execute("""
-        SELECT c.*, t.full_name as teacher_name
-        FROM classes c
-        LEFT JOIN teachers t ON c.teacher_id = t.id
-        ORDER BY c.semester
-    """)
+    if teacher_id:
+        cur.execute("""
+            SELECT c.*, t.full_name as teacher_name
+            FROM classes c
+            LEFT JOIN teachers t ON c.teacher_id = t.id
+            WHERE c.teacher_id = %s
+            ORDER BY c.semester
+        """, (teacher_id,))
+    else:
+        cur.execute("""
+            SELECT c.*, t.full_name as teacher_name
+            FROM classes c
+            LEFT JOIN teachers t ON c.teacher_id = t.id
+            ORDER BY c.semester
+        """)
     classes = cur.fetchall()
     cur.close()
     conn.close()

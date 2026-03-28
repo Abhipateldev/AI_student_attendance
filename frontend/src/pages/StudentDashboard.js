@@ -1,263 +1,200 @@
-import React, { useState, useEffect } from 'react';
-import axios from 'axios';
-import { useNavigate } from 'react-router-dom';
+import React, { useState, useEffect } from "react";
+import axios from "axios";
+import { C, fonts, Icons, Card, StatCard, ProgressBar, Badge, Sidebar } from "../theme";
 
-const API = 'http://localhost:5000/api';
+const NAV = [
+  { id: "overview",   label: "Overview",   icon: Icons.home  },
+  { id: "attendance", label: "Attendance", icon: Icons.chart },
+  { id: "history",    label: "History",    icon: Icons.clock },
+];
 
-const styles = {
-  container: {
-    minHeight: '100vh',
-    background: '#f0f2f5',
-  },
-  navbar: {
-    background: 'linear-gradient(135deg, #1a237e, #3949ab)',
-    padding: '16px 32px',
-    display: 'flex',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    color: '#fff',
-    boxShadow: '0 2px 10px rgba(0,0,0,0.2)',
-  },
-  navTitle: { fontSize: '20px', fontWeight: '700' },
-  navUser:  { fontSize: '14px', opacity: 0.85 },
-  logoutBtn: {
-    background: 'rgba(255,255,255,0.2)',
-    border: 'none',
-    color: '#fff',
-    padding: '8px 16px',
-    borderRadius: '8px',
-    cursor: 'pointer',
-    fontSize: '13px',
-  },
-  content: { padding: '32px' },
-  greeting: {
-    fontSize: '24px',
-    fontWeight: '700',
-    color: '#1a237e',
-    marginBottom: '8px',
-  },
-  subtext: { fontSize: '14px', color: '#888', marginBottom: '32px' },
-  statsGrid: {
-    display: 'grid',
-    gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
-    gap: '20px',
-    marginBottom: '32px',
-  },
-  statCard: (color) => ({
-    background: '#fff',
-    borderRadius: '12px',
-    padding: '24px',
-    boxShadow: '0 2px 10px rgba(0,0,0,0.08)',
-    borderLeft: `4px solid ${color}`,
-  }),
-  statValue: (color) => ({
-    fontSize: '32px',
-    fontWeight: '800',
-    color: color,
-    marginBottom: '4px',
-  }),
-  statLabel: { fontSize: '13px', color: '#888' },
-  card: {
-    background: '#fff',
-    borderRadius: '12px',
-    padding: '24px',
-    boxShadow: '0 2px 10px rgba(0,0,0,0.08)',
-    marginBottom: '24px',
-  },
-  cardTitle: {
-    fontSize: '16px',
-    fontWeight: '700',
-    color: '#1a237e',
-    marginBottom: '16px',
-    borderBottom: '2px solid #e8eaf6',
-    paddingBottom: '8px',
-  },
-  table: { width: '100%', borderCollapse: 'collapse' },
-  th: {
-    textAlign: 'left',
-    padding: '10px 12px',
-    background: '#e8eaf6',
-    color: '#1a237e',
-    fontSize: '13px',
-    fontWeight: '600',
-  },
-  td: {
-    padding: '10px 12px',
-    borderBottom: '1px solid #f0f0f0',
-    fontSize: '13px',
-    color: '#444',
-  },
-  badge: (color) => ({
-    background: color,
-    color: '#fff',
-    padding: '3px 10px',
-    borderRadius: '20px',
-    fontSize: '11px',
-    fontWeight: '600',
-  }),
-  progressBar: {
-    background: '#e0e0e0',
-    borderRadius: '10px',
-    height: '10px',
-    width: '100%',
-    marginTop: '8px',
-  },
-  progressFill: (pct) => ({
-    background: pct >= 75 ? '#4caf50' : pct >= 50 ? '#ff9800' : '#f44336',
-    width: `${Math.min(pct, 100)}%`,
-    height: '100%',
-    borderRadius: '10px',
-    transition: 'width 0.5s',
-  }),
-};
+export default function StudentDashboard({ onLogout, user }) {
+  const [records, setRecords]   = useState([]);
+  const [percData, setPercData] = useState([]);
+  const [loading, setLoading]   = useState(true);
+  const [tab, setTab]           = useState("overview");
 
-export default function StudentDashboard() {
-  const navigate  = useNavigate();
-  const user      = JSON.parse(localStorage.getItem('user') || '{}');
-  const [profile,    setProfile]    = useState(null);
-  const [attendance, setAttendance] = useState([]);
-  const [percentage, setPercentage] = useState(0);
-  const [loading,    setLoading]    = useState(true);
-
+  // CORRECT Flask routes:
+  //   GET /api/attendance/student/<student_id>  -> attendance records
+  //   GET /api/attendance/percentage            -> all student percentages
   useEffect(() => {
-    if (!user || user.role !== 'student') { navigate('/login'); return; }
-    fetchData();
-  }, []);
+    const sid = user?.id;
+    if (!sid) { setLoading(false); return; }
+    Promise.all([
+      axios.get(`http://localhost:5000/api/attendance/student/${sid}`),
+      axios.get("http://localhost:5000/api/attendance/percentage"),
+    ])
+      .then(([recRes, percRes]) => {
+        setRecords(recRes.data || []);
+        setPercData(percRes.data || []);
+      })
+      .catch(err => console.error("Student fetch error:", err))
+      .finally(() => setLoading(false));
+  }, [user]);
 
-  const fetchData = async () => {
-    try {
-      const [profRes, attRes, pctRes] = await Promise.all([
-        axios.get(`${API}/students/${user.id}`, { withCredentials: true }),
-        axios.get(`${API}/attendance/student/${user.id}`, { withCredentials: true }),
-        axios.get(`${API}/attendance/percentage`, { withCredentials: true }),
-      ]);
-      setProfile(profRes.data);
-      setAttendance(attRes.data);
-      const myPct = pctRes.data.find(s => s.id === user.id);
-      setPercentage(myPct ? myPct.percentage : 0);
-    } catch (err) {
-      console.error(err);
-    }
-    setLoading(false);
+  // Filter percentage data for this student
+  const myPerc = percData.filter(p => p.student_id === user?.id);
+  const overallPct = myPerc.length
+    ? Math.round(myPerc.reduce((a, p) => a + (p.attendance_percentage || 0), 0) / myPerc.length)
+    : 0;
+  const lowCount = myPerc.filter(p => (p.attendance_percentage || 0) < 75).length;
+
+  const Ring = ({ val, sz=130 }) => {
+    const r=(sz-12)/2, circ=2*Math.PI*r, off=circ-(val/100)*circ;
+    const cl = val >= 75 ? C.accent : C.danger;
+    return (
+      <div style={{ position: "relative", width: sz, height: sz, flexShrink: 0 }}>
+        <svg width={sz} height={sz} style={{ transform: "rotate(-90deg)" }}>
+          <circle cx={sz/2} cy={sz/2} r={r} fill="none" stroke={`${C.dim}1A`} strokeWidth="7"/>
+          <circle cx={sz/2} cy={sz/2} r={r} fill="none" stroke={cl} strokeWidth="7"
+            strokeDasharray={circ} strokeDashoffset={off} strokeLinecap="round"
+            style={{ transition: "stroke-dashoffset 1.2s cubic-bezier(.4,0,.2,1)" }}/>
+        </svg>
+        <div style={{ position: "absolute", inset: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center" }}>
+          <span style={{ fontSize: 30, fontFamily: fonts.heading, fontWeight: 800, color: cl }}>{val}%</span>
+          <span style={{ fontSize: 11, color: C.dim }}>Overall</span>
+        </div>
+      </div>
+    );
   };
 
-  const handleLogout = () => {
-    localStorage.removeItem('user');
-    navigate('/login');
-  };
+  const thStyle = { padding: "12px 14px", textAlign: "left", color: C.dim, fontWeight: 500, fontSize: 11, letterSpacing: ".06em", textTransform: "uppercase", borderBottom: `1px solid ${C.border}`, background: `${C.surfaceL}55` };
 
-  if (loading) return <div style={{ padding: 40, textAlign: 'center' }}>Loading...</div>;
+  // Overview
+  const Overview = () => (
+    <>
+      <Card delay={.05} glow style={{ marginBottom: 24 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 36, flexWrap: "wrap" }}>
+          <Ring val={overallPct} />
+          <div style={{ display: "flex", gap: 32, flexWrap: "wrap" }}>
+            <div>
+              <div style={{ fontSize: 11, color: C.dim, textTransform: "uppercase", letterSpacing: ".08em", marginBottom: 4 }}>Subjects</div>
+              <div style={{ fontSize: 24, fontFamily: fonts.heading, fontWeight: 700 }}>{myPerc.length}</div>
+            </div>
+            <div>
+              <div style={{ fontSize: 11, color: C.dim, textTransform: "uppercase", letterSpacing: ".08em", marginBottom: 4 }}>Low (&lt;75%)</div>
+              <div style={{ fontSize: 24, fontFamily: fonts.heading, fontWeight: 700, color: lowCount ? C.danger : C.accent }}>{lowCount}</div>
+            </div>
+            <div>
+              <div style={{ fontSize: 11, color: C.dim, textTransform: "uppercase", letterSpacing: ".08em", marginBottom: 4 }}>Status</div>
+              <Badge text={overallPct >= 75 ? "Safe" : "At Risk"} color={overallPct >= 75 ? C.accent : C.danger} />
+            </div>
+          </div>
+        </div>
+      </Card>
 
-  const totalDays    = attendance.length;
-  const presentDays  = attendance.filter(a => a.status === 'Present').length;
+      <Card delay={.15} style={{ marginBottom: 20 }}>
+        <div style={{ fontFamily: fonts.heading, fontSize: 17, fontWeight: 600, marginBottom: 22 }}>Subject-wise Attendance</div>
+        {loading ? <div style={{ color: C.muted, padding: "16px 0" }}>Loading...</div>
+        : myPerc.length === 0 ? <div style={{ color: C.muted, padding: "16px 0" }}>No data found.</div>
+        : <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+            {myPerc.map((s, i) => {
+              const p = s.attendance_percentage || 0;
+              const cl = p < 75 ? C.danger : p < 85 ? C.warn : C.accent;
+              return (
+                <div key={i} style={{ display: "flex", alignItems: "center", gap: 14 }}>
+                  <div style={{
+                    width: 38, height: 38, borderRadius: 11,
+                    background: `${cl}10`, border: `1px solid ${cl}14`,
+                    display: "flex", alignItems: "center", justifyContent: "center",
+                    fontSize: 14, fontWeight: 700, color: cl, fontFamily: fonts.heading, flexShrink: 0,
+                  }}>{(s.subject || s.class_name || "?")[0]}</div>
+                  <div style={{ flex: 1 }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 6 }}>
+                      <span style={{ fontSize: 14, fontWeight: 500 }}>{s.subject || s.class_name || "Subject"}</span>
+                      <span style={{ fontSize: 13, fontFamily: fonts.mono, fontWeight: 600, color: cl }}>{p}%</span>
+                    </div>
+                    <ProgressBar value={p} color={cl} />
+                  </div>
+                </div>
+              );
+            })}
+          </div>}
+      </Card>
+
+      {lowCount > 0 && (
+        <Card delay={.3} style={{ background: C.dangerBg, borderColor: `${C.danger}16` }}>
+          <div style={{ display: "flex", alignItems: "flex-start", gap: 14 }}>
+            <div style={{ width: 40, height: 40, borderRadius: 12, background: `${C.danger}14`, display: "flex", alignItems: "center", justifyContent: "center", color: C.danger, flexShrink: 0 }}>{Icons.alert}</div>
+            <div>
+              <div style={{ fontSize: 15, fontWeight: 600, color: C.danger, marginBottom: 4 }}>Low Attendance Warning</div>
+              <div style={{ fontSize: 13, color: C.muted, lineHeight: 1.6 }}>
+                {myPerc.filter(s => (s.attendance_percentage||0) < 75).map(s => `${s.subject||s.class_name} (${s.attendance_percentage}%)`).join(" / ")} — attend more classes to reach 75%.
+              </div>
+            </div>
+          </div>
+        </Card>
+      )}
+    </>
+  );
+
+  // Attendance table
+  const Attendance = () => (
+    <Card delay={.1}>
+      <div style={{ fontFamily: fonts.heading, fontSize: 17, fontWeight: 600, marginBottom: 22 }}>Detailed Attendance</div>
+      <div style={{ overflowX: "auto" }}>
+        <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
+          <thead><tr>{["Subject","Percentage","Status"].map(h=><th key={h} style={thStyle}>{h}</th>)}</tr></thead>
+          <tbody>
+            {myPerc.map((s,i) => {
+              const p = s.attendance_percentage||0;
+              const cl = p < 75 ? C.danger : C.accent;
+              return (
+                <tr key={i} style={{ borderBottom: `1px solid ${C.border}` }}>
+                  <td style={{ padding: "12px 14px", fontWeight: 500 }}>{s.subject||s.class_name||"Subject"}</td>
+                  <td style={{ padding: "12px 14px" }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                      <ProgressBar value={p} color={cl} style={{ width: 90 }} />
+                      <span style={{ fontFamily: fonts.mono, color: cl, fontWeight: 600 }}>{p}%</span>
+                    </div>
+                  </td>
+                  <td style={{ padding: "12px 14px" }}><Badge text={p >= 75 ? "Safe" : "Alert"} color={cl} /></td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </Card>
+  );
+
+  // History
+  const History = () => (
+    <Card delay={.1}>
+      <div style={{ fontFamily: fonts.heading, fontSize: 17, fontWeight: 600, marginBottom: 22 }}>Attendance History</div>
+      {loading ? <div style={{ color: C.muted, padding: "16px 0" }}>Loading...</div>
+      : records.length === 0 ? <div style={{ color: C.muted, padding: "16px 0" }}>No history available.</div>
+      : records.map((h,i) => (
+          <div key={i} style={{
+            display: "flex", justifyContent: "space-between", alignItems: "center",
+            padding: "13px 0", borderBottom: i < records.length-1 ? `1px solid ${C.border}` : "none",
+          }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+              <div style={{ width: 8, height: 8, borderRadius: "50%", background: C.accent, boxShadow: `0 0 6px ${C.accent}44`, flexShrink: 0 }} />
+              <div>
+                <div style={{ fontSize: 14, fontWeight: 500 }}>{h.subject || h.class_name || "Class"}</div>
+                <div style={{ fontSize: 12, color: C.dim }}>{h.date || ""}{h.time ? ` / ${h.time}` : ""}</div>
+              </div>
+            </div>
+            <Badge text="Present" color={C.accent} />
+          </div>
+        ))}
+    </Card>
+  );
+
+  const pages = { overview: Overview, attendance: Attendance, history: History };
+  const Page = pages[tab] || Overview;
 
   return (
-    <div style={styles.container}>
-      {/* Navbar */}
-      <div style={styles.navbar}>
-        <div style={styles.navTitle}>🎓 AI Attendance System</div>
-        <div style={styles.navUser}>👤 {user.name}</div>
-        <button style={styles.logoutBtn} onClick={handleLogout}>Logout</button>
-      </div>
-
-      <div style={styles.content}>
-        <div style={styles.greeting}>Welcome, {user.name}! 👋</div>
-        <div style={styles.subtext}>Here's your attendance overview</div>
-
-        {/* Stats */}
-        <div style={styles.statsGrid}>
-          <div style={styles.statCard('#1a237e')}>
-            <div style={styles.statValue('#1a237e')}>{profile?.enrollment_no}</div>
-            <div style={styles.statLabel}>Enrollment No</div>
-          </div>
-          <div style={styles.statCard('#4caf50')}>
-            <div style={styles.statValue('#4caf50')}>{presentDays}</div>
-            <div style={styles.statLabel}>Days Present</div>
-          </div>
-          <div style={styles.statCard('#ff9800')}>
-            <div style={styles.statValue('#ff9800')}>{totalDays - presentDays}</div>
-            <div style={styles.statLabel}>Days Absent</div>
-          </div>
-          <div style={styles.statCard(percentage >= 75 ? '#4caf50' : '#f44336')}>
-            <div style={styles.statValue(percentage >= 75 ? '#4caf50' : '#f44336')}>
-              {percentage}%
-            </div>
-            <div style={styles.statLabel}>Attendance %</div>
-          </div>
+    <div style={{ display: "flex", minHeight: "100vh", background: C.bg }}>
+      <Sidebar items={NAV} active={tab} onSelect={setTab} role="student" onLogout={onLogout} />
+      <div style={{ flex: 1, padding: "32px 36px", overflowY: "auto", maxHeight: "100vh",
+        background: `radial-gradient(ellipse at 50% 0%, ${C.surfaceL}30 0%, transparent 55%)` }}>
+        <div className="anim" style={{ marginBottom: 28 }}>
+          <div style={{ fontSize: 13, color: C.muted, marginBottom: 4 }}>Good day</div>
+          <div style={{ fontFamily: fonts.heading, fontSize: 28, fontWeight: 700 }}>{user?.name || "Student"}</div>
         </div>
-
-        {/* Attendance Progress */}
-        <div style={styles.card}>
-          <div style={styles.cardTitle}>📊 Attendance Progress</div>
-          <div style={{ fontSize: '14px', color: '#555', marginBottom: '8px' }}>
-            Overall: <strong>{percentage}%</strong>
-            {percentage < 75 && (
-              <span style={{ color: '#f44336', marginLeft: '12px' }}>
-                ⚠️ Below 75% — Attendance shortage!
-              </span>
-            )}
-          </div>
-          <div style={styles.progressBar}>
-            <div style={styles.progressFill(percentage)} />
-          </div>
-        </div>
-
-        {/* Profile */}
-        {profile && (
-          <div style={styles.card}>
-            <div style={styles.cardTitle}>👤 My Profile</div>
-            <table style={styles.table}>
-              <tbody>
-                {[
-                  ['Full Name',      profile.full_name],
-                  ['Enrollment No',  profile.enrollment_no],
-                  ['Semester',       profile.semester],
-                  ['Gender',         profile.gender],
-                  ['Mobile No',      profile.mobile_no],
-                  ['Date of Birth',  profile.birth_date?.split('T')[0]],
-                ].map(([label, value]) => (
-                  <tr key={label}>
-                    <td style={{ ...styles.td, fontWeight: '600', color: '#1a237e', width: '160px' }}>{label}</td>
-                    <td style={styles.td}>{value}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-
-        {/* Attendance History */}
-        <div style={styles.card}>
-          <div style={styles.cardTitle}>📅 Attendance History</div>
-          {attendance.length === 0 ? (
-            <div style={{ color: '#aaa', textAlign: 'center', padding: '20px' }}>No attendance records yet.</div>
-          ) : (
-            <table style={styles.table}>
-              <thead>
-                <tr>
-                  <th style={styles.th}>Date</th>
-                  <th style={styles.th}>Time In</th>
-                  <th style={styles.th}>Subject</th>
-                  <th style={styles.th}>Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                {attendance.map((a, i) => (
-                  <tr key={i}>
-                    <td style={styles.td}>{a.date}</td>
-                    <td style={styles.td}>{a.time_in}</td>
-                    <td style={styles.td}>{a.subject || '—'}</td>
-                    <td style={styles.td}>
-                      <span style={styles.badge(a.status === 'Present' ? '#4caf50' : '#f44336')}>
-                        {a.status}
-                      </span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </div>
+        <Page />
       </div>
     </div>
   );

@@ -50,6 +50,16 @@ face_detector = cv2.CascadeClassifier(
 #   AUTH ROUTES
 # ════════════════════════════════════════════════════════════
 
+def normalize_mobile(m):
+    """Strip spaces/dashes and remove +91 / 91 prefix for comparison."""
+    m = str(m).strip().replace(" ", "").replace("-", "")
+    if m.startswith("+91") and len(m) > 3:
+        m = m[3:]
+    elif m.startswith("91") and len(m) == 12:
+        m = m[2:]
+    return m
+
+
 @app.route("/api/login", methods=["POST"])
 def login():
     data     = request.json
@@ -59,7 +69,7 @@ def login():
 
     if role == "student":
         student = get_student_by_enrollment(email)
-        if student and student["mobile_no"] == password:
+        if student and normalize_mobile(student["mobile_no"]) == normalize_mobile(password):
             session["user_id"]   = student["id"]
             session["user_role"] = "student"
             session["user_name"] = student["full_name"]
@@ -161,7 +171,8 @@ def remove_teacher(teacher_id):
 
 @app.route("/api/classes", methods=["GET"])
 def get_classes():
-    classes = get_all_classes()
+    teacher_id = request.args.get("teacher_id", type=int)
+    classes = get_all_classes(teacher_id=teacher_id)
     return jsonify([dict(c) for c in classes])
 
 
@@ -223,7 +234,7 @@ def recognize_face():
         face            = cv2.resize(face, (200, 200))
         label, confidence = model.predict(face)
 
-        if confidence < 100:
+        if confidence < 70:
             name    = label_dict[label]
             student = get_student_by_face_folder(name)
             if student:
@@ -294,7 +305,7 @@ def train_model():
         import subprocess
         result = subprocess.run(
             ["python", TRAIN_SCRIPT],
-            capture_output=True, text=True, timeout=120
+            capture_output=True, text=True, timeout=300
         )
         load_model()
         return jsonify({"success": True, "output": result.stdout})
